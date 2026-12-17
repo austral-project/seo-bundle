@@ -1,0 +1,31 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Preview of the result of Google of a URL in its form (UrlParameterFields), as in 3.1: the path, the title and the
+ # description, refreshed while they are typed (component refresh-value of design-bundle:
+ # assets/components/form/fields/input/refresh-value.js, data-refresh-value-by and data-default-value). Variable:
+ # form (the form of the URL, its value is the UrlParameter). The values are escaped before the components (Text
+ # does not escape).
+ #}
+{%- set urlParameter = form.vars.value -%}
+{%- set pathLast = urlParameter.pathLast|default('') -%}
+{%- set path = urlParameter.path|default('') -%}
+{%- set basePath = '/' ~ (pathLast != '' and path ends with pathLast ? path|slice(0, path|length - pathLast|length) : (path != '' ? path ~ '/' : '')) -%}
+{%- set titleDefault = 'fields.seoTitle.entitled'|trans({}, 'austral') -%}
+<twig:Austral:Card title="{{ 'fields.googleVisualisation.entitled'|trans({}, 'austral') }}">
+  <twig:block name="content">
+    <twig:Austral:Picto name="austral-picto/search" size="sm"/>
+    <twig:Austral:Text size="sm" value="{{ basePath|e }}"/>
+    {%- if form.pathLast is defined %}
+      <twig:Austral:Text size="sm" value="{{ pathLast|e }}" data-refresh-value-by="#{{ form.pathLast.vars.id }}" data-default-value=""/>
+    {%- endif %}
+    {%- if form.seoTitle is defined %}
+      <twig:Austral:Text isHeadline="{{ true }}" value="{{ (urlParameter.seoTitle ?: urlParameter.name ?: titleDefault)|e }}" data-refresh-value-by="#{{ form.seoTitle.vars.id }}" data-default-value="{{ urlParameter.name ?: titleDefault }}"/>
+    {%- endif %}
+    {%- if form.seoDescription is defined %}
+      <twig:Austral:Text value="{{ urlParameter.seoDescription|default('')|e }}" data-refresh-value-by="#{{ form.seoDescription.vars.id }}" data-default-value=""/>
+    {%- endif %}
+  </twig:block>
+</twig:Austral:Card>

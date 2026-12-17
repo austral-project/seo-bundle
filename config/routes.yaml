@@ -1,0 +1,30 @@
+# Routes of seo-bundle, imported by the application without prefix:
+#
+#   # config/routes/austral_seo.yaml
+#   austral_seo:
+#     resource: '@AustralSeoBundle/config/routes.yaml'
+#
+# The sitemaps and robots.txt are at the root of the site. The form of the password of the protected URLs is sent
+# to austral_seo_protection_unlock (POST, CSRF token, rate limiter austral_seo_unlock).
+austral_seo_sitemap:
+  path:         /sitemap.xml
+  controller:   Austral\SeoBundle\Controller\SitemapController::index
+  methods:      [GET, HEAD]
+
+austral_seo_sitemap_context:
+  path:         /sitemap-{context}-{page}.xml
+  controller:   Austral\SeoBundle\Controller\SitemapController::context
+  methods:      [GET, HEAD]
+  requirements:
+    context:    '[A-Za-z0-9_-]+'
+    page:       '\d+'
+
+austral_seo_robots:
+  path:         /robots.txt
+  controller:   Austral\SeoBundle\Controller\RobotsController::robots
+  methods:      [GET, HEAD]
+
+austral_seo_protection_unlock:
+  path:         /austral-seo/unlock
+  controller:   Austral\SeoBundle\Controller\ProtectionController::unlock
+  methods:      [POST]

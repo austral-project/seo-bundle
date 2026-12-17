@@ -1,0 +1,240 @@
+services:
+
+  ##### Configuration (austral_seo)
+  Austral\SeoBundle\Configuration\SeoConfiguration:
+    arguments:
+      $config: '%austral_seo%'
+  austral.seo.config:
+    alias:  Austral\SeoBundle\Configuration\SeoConfiguration
+    public: true
+
+  ##### URL contexts: a single domain by default; a multi-domain bundle overrides the alias of the interface
+  Austral\SeoBundle\Context\SingleSiteUrlContextProvider:
+    arguments:
+      $requestStack:     '@request_stack'
+      $httpRequest:      '@austral.http.request'
+      $seoConfiguration: '@Austral\SeoBundle\Configuration\SeoConfiguration'
+  Austral\SeoBundle\Context\UrlContextProviderInterface:
+    alias:  Austral\SeoBundle\Context\SingleSiteUrlContextProvider
+
+  ##### Entities with a URL (#[UrlParameterObject])
+  Austral\SeoBundle\Mapping\UrlObjectRegistry:
+    arguments:
+      $mapping:       '@austral.entity.mapping'
+      $entityManager: '@doctrine.orm.entity_manager'
+
+  Austral\SeoBundle\Listener\EntityMappingListener:
+    tags:
+      - { name: kernel.event_listener, event: 'austral.event.entity.initialise.mapping', method: mapping }
+
+  ##### Entity managers (public: the modules of the admin fetch them by name)
+  Austral\SeoBundle\EntityManager\UrlParameterEntityManager:
+    arguments:
+      $doctrineEntityManager: '@doctrine.orm.entity_manager'
+      $eventDispatcher:       '@event_dispatcher'
+      $class:                 '%austral.entity.url_parameter.class%'
+  austral.entity_manager.url_parameter:
+    alias:  Austral\SeoBundle\EntityManager\UrlParameterEntityManager
+    public: true
+
+  Austral\SeoBundle\EntityManager\RedirectionEntityManager:
+    arguments:
+      $doctrineEntityManager: '@doctrine.orm.entity_manager'
+      $eventDispatcher:       '@event_dispatcher'
+      $class:                 '%austral.entity.redirection.class%'
+  austral.entity_manager.redirection:
+    alias:  Austral\SeoBundle\EntityManager\RedirectionEntityManager
+    public: true
+
+  Austral\SeoBundle\EntityManager\PasswordListEntityManager:
+    arguments:
+      $doctrineEntityManager: '@doctrine.orm.entity_manager'
+      $eventDispatcher:       '@event_dispatcher'
+      $class:                 '%austral.entity.password_list.class%'
+  austral.entity_manager.password_list:
+    alias:  Austral\SeoBundle\EntityManager\PasswordListEntityManager
+    public: true
+
+  ##### Index of the URLs by context, in the tag-aware pool of cache-bundle when the cache is enabled
+  Austral\SeoBundle\Index\UrlIndex:
+    arguments:
+      $urlParameterEntityManager: '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'
+      $urlContextProvider:        '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $urlObjectRegistry:         '@Austral\SeoBundle\Mapping\UrlObjectRegistry'
+      $cache:                     '@?austral_cache.render'
+    tags:
+      - { name: kernel.reset, method: reset }
+
+  ##### Generation of the URLs and of the redirections, when the objects are written
+  Austral\SeoBundle\Generator\RedirectionGenerator:
+    arguments:
+      $redirectionEntityManager: '@Austral\SeoBundle\EntityManager\RedirectionEntityManager'
+      $seoConfiguration:         '@Austral\SeoBundle\Configuration\SeoConfiguration'
+    tags:
+      - { name: kernel.reset, method: reset }
+
+  Austral\SeoBundle\Generator\PathAllocator:
+    arguments:
+      $urlParameterEntityManager: '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'
+    tags:
+      - { name: kernel.reset, method: reset }
+
+  Austral\SeoBundle\Generator\UrlParameterGenerator:
+    arguments:
+      $urlParameterEntityManager: '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'
+      $urlContextProvider:        '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $urlObjectRegistry:         '@Austral\SeoBundle\Mapping\UrlObjectRegistry'
+      $redirectionGenerator:      '@Austral\SeoBundle\Generator\RedirectionGenerator'
+      $pathAllocator:             '@Austral\SeoBundle\Generator\PathAllocator'
+    tags:
+      - { name: kernel.reset, method: reset }
+
+  Austral\SeoBundle\Listener\DoctrineListener:
+    arguments:
+      $urlParameterGenerator: '@Austral\SeoBundle\Generator\UrlParameterGenerator'
+      $urlObjectRegistry:     '@Austral\SeoBundle\Mapping\UrlObjectRegistry'
+      $urlIndex:              '@Austral\SeoBundle\Index\UrlIndex'
+    tags:
+      - { name: doctrine.event_listener, event: postLoad }
+      - { name: doctrine.event_listener, event: onFlush }
+      - { name: doctrine.event_listener, event: postFlush }
+      - { name: kernel.reset, method: reset }
+
+  Austral\SeoBundle\Listener\EntityManagerListener:
+    arguments:
+      $urlParameterGenerator: '@Austral\SeoBundle\Generator\UrlParameterGenerator'
+    tags:
+      - { name: kernel.event_listener, event: 'austral.entity_manager.duplicate', method: duplicate }
+
+  ##### Reading of the URLs: resolution of a path, generation of the URLs, internal links (contracts)
+  Austral\SeoBundle\Routing\UrlResolver:
+    arguments:
+      $urlParameterEntityManager: '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'
+      $redirectionEntityManager:  '@Austral\SeoBundle\EntityManager\RedirectionEntityManager'
+      $urlContextProvider:        '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+  austral.seo.url_resolver:
+    alias:  Austral\SeoBundle\Routing\UrlResolver
+    public: true
+
+  Austral\SeoBundle\Routing\UrlGenerator:
+    arguments:
+      $router:             '@router'
+      $requestStack:       '@request_stack'
+      $urlIndex:           '@Austral\SeoBundle\Index\UrlIndex'
+      $urlContextProvider: '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $urlObjectRegistry:  '@Austral\SeoBundle\Mapping\UrlObjectRegistry'
+      $seoConfiguration:   '@Austral\SeoBundle\Configuration\SeoConfiguration'
+  austral.seo.url_generator:
+    alias:  Austral\SeoBundle\Routing\UrlGenerator
+    public: true
+
+  Austral\SeoBundle\Routing\LinkResolver:
+    arguments:
+      $urlIndex:          '@Austral\SeoBundle\Index\UrlIndex'
+      $urlGenerator:      '@Austral\SeoBundle\Routing\UrlGenerator'
+      $urlObjectRegistry: '@Austral\SeoBundle\Mapping\UrlObjectRegistry'
+  # The link resolver of contracts, used by content-block-bundle, email-bundle...
+  Austral\Contracts\Link\LinkResolverInterface:
+    alias:  Austral\SeoBundle\Routing\LinkResolver
+
+  ##### SEO of the page: metadata, component Austral:SeoHead, functions austral_path / austral_url
+  Austral\SeoBundle\Seo\SeoMetadata:
+    arguments:
+      $requestStack:       '@request_stack'
+      $urlResolver:        '@Austral\SeoBundle\Routing\UrlResolver'
+      $urlIndex:           '@Austral\SeoBundle\Index\UrlIndex'
+      $urlGenerator:       '@Austral\SeoBundle\Routing\UrlGenerator'
+      $urlContextProvider: '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $fileLinkGenerator:  '@?austral.entity_file.link.generator'
+    tags:
+      - { name: kernel.reset, method: reset }
+  austral.seo.metadata:
+    alias:  Austral\SeoBundle\Seo\SeoMetadata
+    public: true
+
+  Austral\SeoBundle\Twig\Components\SeoHead\SeoHead:
+    arguments:
+      $seoMetadata: '@Austral\SeoBundle\Seo\SeoMetadata'
+    tags:
+      - { name: twig.component, key: 'Austral:SeoHead', template: '@AustralSeo/components/seo-head/seo-head.html.twig', expose_public_props: true }
+
+  Austral\SeoBundle\Twig\SeoExtension:
+    arguments:
+      $urlGenerator: '@Austral\SeoBundle\Routing\UrlGenerator'
+    tags:
+      - { name: twig.extension }
+
+  ##### Sitemaps and robots.txt (controllers public: the controller resolver reads them from the container)
+  Austral\SeoBundle\Sitemap\SitemapBuilder:
+    arguments:
+      $urlParameterEntityManager: '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'
+      $urlContextProvider:        '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $urlIndex:                  '@Austral\SeoBundle\Index\UrlIndex'
+      $urlGenerator:              '@Austral\SeoBundle\Routing\UrlGenerator'
+      $router:                    '@router'
+      $requestStack:              '@request_stack'
+
+  Austral\SeoBundle\Controller\SitemapController:
+    public: true
+    arguments:
+      $sitemapBuilder: '@Austral\SeoBundle\Sitemap\SitemapBuilder'
+      $twig:           '@twig'
+      $cache:          '@?austral_cache.render'
+    tags:
+      - { name: controller.service_arguments }
+
+  Austral\SeoBundle\Robots\RobotsTxtBuilder:
+    arguments:
+      $httpRequest:      '@austral.http.request'
+      $seoConfiguration: '@Austral\SeoBundle\Configuration\SeoConfiguration'
+      $router:           '@router'
+
+  Austral\SeoBundle\Controller\RobotsController:
+    public: true
+    arguments:
+      $robotsTxtBuilder: '@Austral\SeoBundle\Robots\RobotsTxtBuilder'
+    tags:
+      - { name: controller.service_arguments }
+
+  ##### Protection of the URLs: the check on kernel.controller, the form of the password (POST, CSRF, rate limiters
+  ##### by IP and by URL)
+  Austral\SeoBundle\Protection\ProtectionChecker:
+    arguments:
+      $requestStack:              '@request_stack'
+      $passwordListEntityManager: '@Austral\SeoBundle\EntityManager\PasswordListEntityManager'
+      $seoConfiguration:          '@Austral\SeoBundle\Configuration\SeoConfiguration'
+      $secret:                    '%kernel.secret%'
+      $authorizationChecker:      '@?security.authorization_checker'
+    tags:
+      - { name: kernel.reset, method: reset }
+
+  Austral\SeoBundle\Listener\ProtectionListener:
+    arguments:
+      $urlResolver:       '@Austral\SeoBundle\Routing\UrlResolver'
+      $urlIndex:          '@Austral\SeoBundle\Index\UrlIndex'
+      $protectionChecker: '@Austral\SeoBundle\Protection\ProtectionChecker'
+      $twig:              '@twig'
+      $router:            '@router'
+      $csrfTokenManager:  '@?security.csrf.token_manager'
+    tags:
+      - { name: kernel.event_listener, event: kernel.controller, method: onController }
+      - { name: kernel.event_listener, event: kernel.response, method: onResponse }
+
+  Austral\SeoBundle\Controller\ProtectionController:
+    public: true
+    arguments:
+      $urlIndex:          '@Austral\SeoBundle\Index\UrlIndex'
+      $protectionChecker: '@Austral\SeoBundle\Protection\ProtectionChecker'
+      $urlGenerator:      '@Austral\SeoBundle\Routing\UrlGenerator'
+      $rateLimiter:       '@limiter.austral_seo_unlock'
+      $urlRateLimiter:    '@limiter.austral_seo_unlock_url'
+      $csrfTokenManager:  '@?security.csrf.token_manager'
+    tags:
+      - { name: controller.service_arguments }
+
+  ##### Validator of the absolute destinations (no open redirection)
+  Austral\SeoBundle\Validator\AllowedDomainValidator:
+    arguments:
+      $seoConfiguration: '@Austral\SeoBundle\Configuration\SeoConfiguration'
+    tags:
+      - { name: validator.constraint_validator }

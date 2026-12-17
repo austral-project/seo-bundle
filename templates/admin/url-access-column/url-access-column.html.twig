@@ -1,0 +1,12 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Column of the protection of the URLs of an object (ListListener). value: list of {label}, one by protected
+ # context: the picto of the protection and the label of the context.
+ #}
+{%- for url in value -%}
+  {%- if not loop.first %} {% endif -%}
+  <twig:Austral:Picto name="austral-picto/lock" size="sm"/> {{ url.label }}
+{%- endfor -%}

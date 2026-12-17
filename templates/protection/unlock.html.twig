@@ -1,0 +1,36 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # The form of the password of a protected URL (ProtectionListener). Variables: url_parameter (IndexedUrl), action
+ # (route austral_seo_protection_unlock, POST), csrf_token and errors (translation keys of the domain austral). The
+ # name of the protected page is not shown. The application gives the layout of its site by overriding this template
+ # in templates/bundles/AustralSeoBundle/protection/unlock.html.twig, keeping the fields of the form.
+ #}
+{%- trans_default_domain 'austral' -%}
+<!DOCTYPE html>
+<html lang="{{ url_parameter.language }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ 'protection.title'|trans }}</title>
+</head>
+<body>
+  <main>
+    <h1>{{ 'protection.title'|trans }}</h1>
+    <p>{{ 'protection.description'|trans }}</p>
+    {%- for error in errors %}
+      <p role="alert">{{ error|trans }}</p>
+    {%- endfor %}
+    <form method="post" action="{{ action }}">
+      <input type="hidden" name="_token" value="{{ csrf_token }}">
+      <input type="hidden" name="url_parameter" value="{{ url_parameter.id }}">
+      <label for="austral-seo-protection-password">{{ 'protection.fields.password'|trans }}</label>
+      <input type="password" id="austral-seo-protection-password" name="password" required autocomplete="current-password">
+      <button type="submit">{{ 'protection.actions.unlock'|trans }}</button>
+    </form>
+  </main>
+</body>
+</html>

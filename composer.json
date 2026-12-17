@@ -1,43 +1,114 @@
 {
-    "name": "austral/seo-bundle",
-    "type": "symfony-bundle",
-    "description": "Seo for Austral",
-    "keywords": [
-        "Austral",
-        "Seo",
-        "Symfony"
-    ],
-    "license": "MIT",
-    "homepage": "https://austral.dev",
-    "authors": [
-        {
-            "name": "Matthieu Beurel",
-            "email": "matthieu@austral.dev",
-            "role": "Developer"
-        }
-    ],
-    "require": {
-        "php": ">=8.4 <9.0",
-        "austral/contracts": "^4.0",
-        "austral/tools-bundle": "^4.0",
-        "austral/entity-bundle": "^4.0",
-        "austral/entity-file-bundle": "^4.0",
-        "austral/http-bundle": "^4.0",
-        "symfony/config": "^7.4"
+  "name": "austral/seo-bundle",
+  "type": "symfony-bundle",
+  "description": "Austral Seo Bundle: URLs, redirections, SEO, sitemap, robots.txt and protection of the pages of Austral entities",
+  "keywords": [
+    "austral",
+    "symfony",
+    "bundle",
+    "cms",
+    "admin",
+    "seo"
+  ],
+  "homepage": "https://austral.dev",
+  "license": "MIT",
+  "authors": [
+    {
+      "name": "Matthieu Beurel",
+      "email": "matthieu@austral.dev",
+      "role": "Developer"
     },
-    "config": {
-        "sort-packages": true
-    },
-    "require-dev": {
-        "friendsofphp/php-cs-fixer": "^3.64",
-        "phpstan/phpstan": "^2.0",
-        "phpstan/phpstan-symfony": "^2.0"
-    },
-    "autoload": {
-        "psr-4": {
-            "Austral\\SeoBundle\\": ""
-        }
-    },
-    "minimum-stability": "dev",
-    "prefer-stable": true
+    {
+      "name": "Austral contributors",
+      "homepage": "https://github.com/austral-project/seo-bundle/graphs/contributors"
+    }
+  ],
+  "support": {
+    "issues": "https://github.com/austral-project/seo-bundle/issues",
+    "source": "https://github.com/austral-project/seo-bundle",
+    "docs": "https://austral.dev",
+    "security": "https://github.com/austral-project/.github/blob/master/SECURITY.md"
+  },
+  "require": {
+    "php": ">=8.4 <9.0",
+    "austral/cache-bundle": "^4.0",
+    "austral/contracts": "^4.0",
+    "austral/entity-bundle": "^4.0",
+    "austral/entity-file-bundle": "^4.0",
+    "austral/http-bundle": "^4.0",
+    "austral/tools-bundle": "^4.0",
+    "doctrine/collections": "^2.2 || ^3.1",
+    "doctrine/dbal": "^4.0",
+    "doctrine/doctrine-bundle": "^3.2.2",
+    "doctrine/orm": "^3.7",
+    "doctrine/persistence": "^3.3 || ^4.0",
+    "psr/log": "^3.0",
+    "ramsey/uuid": "^4.9.1",
+    "symfony/cache-contracts": "^3.5",
+    "symfony/config": "^7.4",
+    "symfony/console": "^7.4",
+    "symfony/dependency-injection": "^7.4",
+    "symfony/event-dispatcher-contracts": "^3.5",
+    "symfony/http-foundation": "^7.4",
+    "symfony/http-kernel": "^7.4",
+    "symfony/rate-limiter": "^7.4",
+    "symfony/routing": "^7.4",
+    "symfony/security-core": "^7.4",
+    "symfony/security-csrf": "^7.4",
+    "symfony/service-contracts": "^3.5",
+    "symfony/twig-bundle": "^7.4",
+    "symfony/ux-twig-component": "^2.0",
+    "symfony/validator": "^7.4",
+    "symfony/yaml": "^7.4",
+    "twig/twig": "^3.21"
+  },
+  "require-dev": {
+    "austral/admin-bundle": "^4.0",
+    "austral/design-bundle": "^4.0",
+    "austral/elastic-search-bundle": "^4.0",
+    "austral/filter-bundle": "^4.0",
+    "austral/form-bundle": "^4.0",
+    "austral/list-bundle": "^4.0",
+    "austral/security-bundle": "^4.0",
+    "friendsofphp/php-cs-fixer": "^3.64",
+    "phpstan/phpstan": "^2.0",
+    "phpstan/phpstan-symfony": "^2.0",
+    "phpunit/phpunit": "^11.5",
+    "symfony/browser-kit": "^7.4",
+    "symfony/css-selector": "^7.4",
+    "symfony/dom-crawler": "^7.4",
+    "symfony/framework-bundle": "^7.4",
+    "symfony/options-resolver": "^7.4",
+    "symfony/security-bundle": "^7.4"
+  },
+  "suggest": {
+    "austral/admin-bundle": "The modules of the URLs, of the redirections and of the password lists, the SEO of the forms of the objects, the status of their URLs in their lists (src/Bridge/Admin)",
+    "austral/elastic-search-bundle": "A document by URL of the indexed objects, the protected URLs excluded (src/Bridge/ElasticSearch)"
+  },
+  "autoload": {
+    "psr-4": {
+      "Austral\\SeoBundle\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Austral\\SeoBundle\\Tests\\": "tests/"
+    }
+  },
+  "config": {
+    "sort-packages": true
+  },
+  "minimum-stability": "dev",
+  "prefer-stable": true,
+  "scripts": {
+    "cs": "php-cs-fixer fix --dry-run --diff",
+    "cs-fix": "php-cs-fixer fix",
+    "phpstan": "phpstan analyse",
+    "test": "phpunit",
+    "check": [
+      "@cs",
+      "@phpstan",
+      "@test"
+    ]
+  }
 }

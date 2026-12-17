@@ -1,0 +1,19 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Block "urls" of the dashboard of admin-bundle (DashboardListener). Variables: published, draft (drafts and
+ # unpublished).
+ #}
+{%- trans_default_domain 'austral' -%}
+<ul class="austral-seo-dashboard">
+  <li>
+    <twig:Austral:Picto name="austral-picto/link" size="sm"/>
+    <strong>{{ published }}</strong> {{ 'dashboard.tiles.urls.published.entitled'|trans({count: published}) }}
+  </li>
+  <li>
+    <twig:Austral:Picto name="austral-picto/link" size="sm"/>
+    <strong>{{ draft }}</strong> {{ 'dashboard.tiles.urls.draft.entitled'|trans({count: draft}) }}
+  </li>
+</ul>

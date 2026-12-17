@@ -1,0 +1,231 @@
+<?php
+
+/*
+ * This file is part of the Austral Seo Bundle package.
+ *
+ * (c) Austral <support@austral.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace Austral\SeoBundle\Bridge\Admin;
+
+use Austral\Contracts\Enum\PublicationStatus;
+use Austral\FormBundle\Field\ChoiceField;
+use Austral\FormBundle\Field\EntityField;
+use Austral\FormBundle\Field\SwitchField;
+use Austral\FormBundle\Field\TemplateField;
+use Austral\FormBundle\Field\TextareaField;
+use Austral\FormBundle\Field\TextField;
+use Austral\FormBundle\Field\UploadField;
+use Austral\FormBundle\Layout\Fieldset;
+use Austral\FormBundle\Layout\Group;
+use Austral\FormBundle\Mapper\FormMapper;
+use Austral\SeoBundle\Configuration\SeoConfiguration;
+use Austral\SeoBundle\Context\UrlContextProviderInterface;
+use Austral\SeoBundle\Entity\Interfaces\UrlParameterInterface;
+use Austral\SeoBundle\Enum\UrlAccess;
+use Doctrine\ORM\EntityRepository;
+use Doctrine\ORM\QueryBuilder;
+use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+
+/**
+ * Austral Url Parameter Fields.
+ *
+ * The fields of a URL in the forms of the admin, as in 3.1: the SEO of the page (status, preview of the result of
+ * Google, last segment of the path, title and description with the counter of their characters), the search engines
+ * (index, follow, sitemap, canonical), the sharing on the social networks and the protection (access, password
+ * lists: changed only with the role ROLE_SEO_PROTECTION or ROLE_ROOT, read only otherwise). Used by the form of the
+ * module of the URLs and by the SEO of the forms of the objects with a URL (FormListener).
+ *
+ * @author Matthieu Beurel <matthieu@austral.dev>
+ */
+class UrlParameterFields
+{
+  /**
+   * Template of the preview of the result of Google.
+   */
+  public const string TEMPLATE_GOOGLE_PREVIEW = '@AustralSeo/admin/google-preview/google-preview.html.twig';
+
+  /**
+   * Template of the counter of the characters of a field (component counter of design-bundle).
+   */
+  public const string TEMPLATE_COUNTER = '@AustralSeo/admin/character-counter/character-counter.html.twig';
+
+  /**
+   * Role of the users who change the protection of a URL (ROLE_ROOT always does).
+   */
+  public const string ROLE_PROTECTION = 'ROLE_SEO_PROTECTION';
+
+  /**
+   * UrlParameterFields constructor
+   *
+   * @param SeoConfiguration              $seoConfiguration
+   * @param UrlContextProviderInterface   $urlContextProvider
+   * @param AuthorizationCheckerInterface $authorizationChecker
+   * @param class-string                  $passwordListClass    Entity of the password lists of the application
+   */
+  public function __construct(
+    private readonly SeoConfiguration $seoConfiguration,
+    private readonly UrlContextProviderInterface $urlContextProvider,
+    private readonly AuthorizationCheckerInterface $authorizationChecker,
+    private readonly string $passwordListClass,
+  ) {
+  }
+
+  /**
+   * configure
+   * Adds the fieldset of the URL to the mapper of a URL.
+   *
+   * @param FormMapper $mapper
+   * @param bool       $withStatus true to add the status of the URL to the fieldset
+   * @param bool       $byContext  true for a URL among others: the label is the one of its context, the fieldset is collapsed
+   *
+   * @return void
+   */
+  public function configure(FormMapper $mapper, bool $withStatus, bool $byContext): void
+  {
+    $fieldset = $mapper->addFieldset('seoParameters', $byContext ? 'fieldset.urlParametersConfigurationByDomain' : 'fieldset.urlParametersConfiguration')
+      ->setCollapse($byContext);
+    if ($byContext)
+    {
+      $urlContextProvider = $this->urlContextProvider;
+      $fieldset->setLabelParametersResolver(static fn (Fieldset $fieldset, ?object $urlParameter): array => [
+        '%domainName%' => $urlParameter instanceof UrlParameterInterface ? $urlContextProvider->getLabel($urlParameter->getContext()) : '',
+      ]);
+    }
+
+    $seo = $fieldset->addGroup('seo', 'groups.seo')->setDirection(Group::DIRECTION_COLUMN);
+    if ($withStatus)
+    {
+      $seo->add($this->statusField('status', ['required' => true]));
+    }
+    $seo->add(TemplateField::create('googleVisualisation', self::TEMPLATE_GOOGLE_PREVIEW))
+      ->add(TextField::create('pathLast', ['attr' => ['autocomplete' => 'off'], 'auto_constraints' => false, 'form_options' => ['empty_data' => '']]))
+      ->add(TextField::create('seoTitle', [
+        'attr' => ['autocomplete' => 'off'],
+        'after' => $this->counter((int) $this->seoConfiguration->get('nb_characters.ref_title', 70)),
+      ]))
+      ->add(TextareaField::create('seoDescription', TextareaField::HEIGHT_AUTO, [
+        'attr' => ['autocomplete' => 'off'],
+        'after' => $this->counter((int) $this->seoConfiguration->get('nb_characters.ref_description', 150)),
+      ]));
+
+    $fieldset->addGroup('robots', 'groups.robots')
+      ->setDirection(Group::DIRECTION_COLUMN)
+      ->addGroup('robotsSwitches', false)
+        ->setStyle(Group::STYLE_CARD)
+        ->add(SwitchField::create('isIndex', ['helper' => 'fields.isIndex.information']))
+        ->add(SwitchField::create('isFollow', ['helper' => 'fields.isFollow.information']))
+        ->add(SwitchField::create('inSitemap', ['helper' => 'fields.inSitemap.information']))
+      ->end()
+      ->add(TextField::create('seoCanonical'));
+
+    $fieldset->addGroup('social_network', 'groups.social_network')
+      ->setDirection(Group::DIRECTION_COLUMN)
+      ->add(TextField::create('socialTitle', ['attr' => ['autocomplete' => 'off']]))
+      ->addGroup('social_network_content', false)
+        ->addGroup('social_network_content_image', false)
+          ->setDirection(Group::DIRECTION_COLUMN)
+          ->setSize(Group::SIZE_COL_6)
+          ->add(UploadField::create('socialImage'))
+        ->end()
+        ->addGroup('social_network_content_description', false)
+          ->setDirection(Group::DIRECTION_COLUMN)
+          ->setSize(Group::SIZE_COL_6)
+          ->add(TextareaField::create('socialDescription', TextareaField::HEIGHT_AUTO, ['attr' => ['autocomplete' => 'off']]))
+        ->end()
+      ->end();
+
+    // Without the role of the protection, the protection is shown read only
+    $readOnly = !$this->canChangeProtection();
+    $fieldset->addGroup('protection', 'groups.protection')
+      ->setDirection(Group::DIRECTION_COLUMN)
+      ->add(ChoiceField::create('access', [
+        'choices.access.public' => UrlAccess::Public,
+        'choices.access.protected' => UrlAccess::Protected,
+      ], ['helper' => 'fields.access.information', 'form_options' => ['disabled' => $readOnly]]))
+      ->add(EntityField::create('passwordLists', $this->passwordListClass, [
+        'helper' => 'fields.passwordLists.information',
+        'multiple' => true,
+        'choice_label' => 'name',
+        'query_builder' => static fn (EntityRepository $repository): QueryBuilder => $repository->createQueryBuilder('root')->orderBy('root.name', 'ASC'),
+        'form_options' => ['by_reference' => false, 'disabled' => $readOnly],
+      ]));
+  }
+
+  /**
+   * canChangeProtection
+   * Whether the user changes the protection of the URLs (ROLE_SEO_PROTECTION or ROLE_ROOT).
+   *
+   * @return bool
+   */
+  public function canChangeProtection(): bool
+  {
+    return $this->authorizationChecker->isGranted(self::ROLE_PROTECTION) || $this->authorizationChecker->isGranted('ROLE_ROOT');
+  }
+
+  /**
+   * statusField
+   * The choice of the status of a URL, in the colors of the statuses.
+   *
+   * @param string               $name
+   * @param array<string, mixed> $options
+   *
+   * @return ChoiceField
+   */
+  public function statusField(string $name, array $options = []): ChoiceField
+  {
+    return ChoiceField::create($name, [
+      'choices.status.'.PublicationStatus::Unpublished->value => ['value' => PublicationStatus::Unpublished, 'colors' => [
+        'backgroundHighlight' => 'var(--color-2-10)',
+        'colorChecked' => 'var(--color-2-md)',
+        'colorHover' => 'var(--color-2-md)',
+      ]],
+      'choices.status.'.PublicationStatus::Draft->value => ['value' => PublicationStatus::Draft, 'colors' => [
+        'backgroundHighlight' => 'var(--others-info-warning-lg)',
+        'colorChecked' => 'var(--others-info-warning-sg)',
+        'colorHover' => 'var(--others-info-warning-sg)',
+      ]],
+      'choices.status.'.PublicationStatus::Published->value => ['value' => PublicationStatus::Published, 'colors' => [
+        'backgroundHighlight' => 'var(--others-info-succes-lg)',
+        'colorChecked' => 'var(--others-info-succes-sg)',
+        'colorHover' => 'var(--others-info-succes-sg)',
+      ]],
+    ], $options + ['label' => 'fields.status.entitled', 'direction' => ChoiceField::DIRECTION_VERTICAL]);
+  }
+
+  /**
+   * statusChoices
+   * The statuses of a URL for a ChoicesColumn (module of the URLs, lists of the objects with a URL): value =>
+   * translation key.
+   *
+   * @return array<string, string>
+   */
+  public function statusChoices(): array
+  {
+    $choices = [];
+    foreach (PublicationStatus::cases() as $status)
+    {
+      $choices[$status->value] = "choices.status.{$status->value}";
+    }
+
+    return $choices;
+  }
+
+  /**
+   * counter
+   * The slot of the counter of the characters left of a field (component counter of design-bundle).
+   *
+   * @param int $max Characters advised
+   *
+   * @return array{template: string, parameters: array<string, int>}
+   */
+  private function counter(int $max): array
+  {
+    return ['template' => self::TEMPLATE_COUNTER, 'parameters' => ['max' => $max]];
+  }
+}

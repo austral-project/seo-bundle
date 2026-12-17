@@ -6,13 +6,172 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+Complete rewrite of the bundle for Austral 4: every class of 3.1 is removed or replaced, without compatibility layer.
+The bundle works alone on a single domain; several domains are given by the URL context provider of domain-bundle.
+See [UPGRADE-4.0](UPGRADE-4.0.md).
+
 ### Added
+
+- URL contexts: `Context\UrlContext` (a domain, `null` on a single domain, and a language; key `default_<language>` or
+  `domain-<id>_<language>`), `Context\UrlContextProviderInterface` (current context, contexts of the site and of an
+  object, allowed parent, host, scheme, SEO settings `UrlContextSettings`, label) and its default implementation
+  `Context\SingleSiteUrlContextProvider` (one context by language of `austral_seo.languages`, settings of
+  `austral_seo.defaults`, host of the request). domain-bundle overrides the alias of the interface for several domains;
+  `austral_seo.languages` and `austral_seo.defaults` stay its fallback.
+- One `UrlParameter` by object, by domain and by language. An object of every domain has one URL by site, each with
+  its own SEO, status and settings.
+- Each URL (domain + language) has its own last segment (`pathLast`): the same in every context at creation, then
+  changed on its own; the path is the path of the parent in the same context plus the segment; the cascade to the
+  URLs under it and the automatic redirection stay in this context.
+- Unique paths in a context: a suffix (`-2`, `-3`...) is added to a path already taken (`Generator\PathAllocator`), and
+  unique indexes guarantee it in the database.
+- Generation of the URLs only when the objects are written (`Generator\UrlParameterGenerator`, `Listener\DoctrineListener`
+  on `onFlush`/`postFlush`, `Listener\EntityManagerListener` for the copies); command `austral:seo:generate
+  [--context=<key>]`, by batches.
+- Automatic redirections (`Generator\RedirectionGenerator`): `old → new`, `X → old` becomes `X → new` (no chain), an
+  active redirection whose source is the new path is disabled, never `A → A`; the automatic redirections of a deleted
+  URL are disabled. Redirections always belong to a context; status codes 301 (default), 302 and 410.
+- Compact index of the URLs by context (`Index\UrlIndex`, `Index\IndexedUrl`): loaded at its first use in a request,
+  kept in the pool `austral_cache.render` of cache-bundle when the cache is enabled, invalidated when a URL or a
+  password list is saved, reset between two requests (`kernel.reset`).
+- `Routing\UrlResolver` (path of a context → URL or active redirection; request attribute
+  `UrlResolver::REQUEST_ATTRIBUTE`), `Routing\UrlGenerator` and `Routing\LinkResolver` (implementation of
+  `LinkResolverInterface` of contracts). Public aliases `austral.seo.url_resolver`, `austral.seo.url_generator`.
+- `Seo\SeoMetadata` (public alias `austral.seo.metadata`) and the Twig component `<twig:Austral:SeoHead />`: title and
+  suffix of the context, description, absolute canonical, robots, Open Graph, Twitter.
+- `hreflang`: the alternates of a page in the other languages of its domain and `x-default`, in `SeoHead` and in the
+  sitemap (`xhtml:link`).
+- Sitemap (`/sitemap.xml`, `/sitemap-{context}-{page}.xml`: published, indexed and public URLs, `lastmod`, sitemap
+  index for several contexts or more than 50 000 URLs, cached by host) and `/robots.txt` (`Disallow: /` outside of
+  `prod`, rules of `austral_seo.robots.rules`, profiles of the robots of the AI `open`, `cited`, `closed`, line
+  `Sitemap`) are served by seo-bundle.
+- Protection of the URLs: access `public` or `protected` (`Enum\UrlAccess`), entities `PasswordList` and `Password`
+  (hashed passwords, active status, expiration), role `austral_seo.protection.role` (default
+  `ROLE_SEO_PROTECTED_ACCESS`, `ROLE_ROOT` always), inheritance by the URLs under a protected URL,
+  `Protection\ProtectionChecker` (session by list with a signed fingerprint of the password, checked on each request),
+  `Listener\ProtectionListener` (`kernel.controller`), route `austral_seo_protection_unlock` (POST, CSRF, rate limiters
+  `austral_seo_unlock` by IP and `austral_seo_unlock_url` by URL), overridable template
+  `@AustralSeo/protection/unlock.html.twig`. A protected URL is `noindex`, out of the sitemap and of Elasticsearch,
+  and private for the HTTP caches.
+- Bridge with entity-file-bundle: voter `Bridge\EntityFile\FileAccessVoter` on `AUSTRAL_FILE_ACCESS` for the private
+  files, in two steps:
+  - a private field of the entity itself: granted only when its URL is published, protected and opened by the visitor
+    (role, password of an unlocked list); a public URL never opens it;
+  - otherwise, the owners given by the event `FileOwnerEvent` of entity-file-bundle (the entity itself excluded):
+    granted when the URL of an owner is published and public, or published, protected and opened by the visitor, or
+    when an owner without URL is given as public (`addOwner($owner, true)`: library, navigation of content-block-bundle);
+    a public owner with a URL follows the rules of its URL;
+  - a translation is judged with the URL of its master in the language of the translation, on the domain of the
+    current context, only when this context is served; never with the URL of another language;
+  - a file used by several owners is open as soon as one of them opens it;
+  - otherwise the voter abstains (it never denies): the voter by role of entity-file-bundle decides.
+  The constructor takes `UrlIndex`, `ProtectionChecker`, the event dispatcher, `UrlObjectRegistry` and
+  `UrlContextProviderInterface`.
+- Bridge with admin-bundle 4 (`src/Bridge/Admin/`, loaded only when admin-bundle is enabled):
+  - modules `seo/url` (tree of the URLs by context, flat list when filtered), `seo/redirection` and
+    `seo/password-list`;
+  - SEO fieldset by URL in the forms of the objects with a URL (preview of the result of Google, counter of
+    characters, search engines, social networks, protection), with a form error for a parent that is not allowed;
+  - role `ROLE_SEO_PROTECTION` (or `ROLE_ROOT`) to change the protection of a URL; read only otherwise;
+  - in the lists of the objects with a URL: a column of the status of the URL by context, changed from the list with
+    the toggle right of the module of the URLs (read only otherwise; "URL status" with a single context), a column
+    "URL access" (padlock and context of each protected URL), always shown, and a filter on the status;
+  - dashboard tiles of the published and other URLs.
+- Bridge with elastic-search-bundle 4 (`src/Bridge/ElasticSearch/`): a document by URL, only for the published and
+  public URLs, updated when a URL alone changes (status, access, password lists, path, deletion).
+- `UrlParameter` implements `CropperInterface` (column `cropper_data`) for its social image.
+- Configuration: `languages`, `defaults` (`index`, `follow`, `title_suffix`, `title_suffix_homepage`), `routes.page`
+  (default `austral_website_page`), `routes.homepage` (default `austral_website_homepage`), `protection.role`,
+  `protection.session_ttl`, `robots.rules`, `robots.ai_profile`.
+- Translations of the validator messages (domain `validators`, English and French).
+- Tests of the bundle.
 
 ### Changed
 
+- **BREAKING** Requires PHP 8.4, Symfony 7.4, Doctrine ORM 3, and the Austral bundles cache, contracts, entity,
+  entity-file, http and tools 4.x. seo-bundle no longer depends on http-bundle for the domains, nor on website-bundle.
+- **BREAKING** Every PHP file is in strict mode (`declare(strict_types=1)`).
+- **BREAKING** Services are defined explicitly (no autowiring, no autoconfiguration). The service ids are the class
+  names and are private; the public aliases are `austral.seo.config`, `austral.seo.url_resolver`,
+  `austral.seo.url_generator`, `austral.seo.metadata`, `austral.entity_manager.url_parameter`,
+  `austral.entity_manager.redirection` and `austral.entity_manager.password_list`.
+- **BREAKING** Modern structure of the bundle: `src/`, `config/`, `templates/`, `translations/`. Template namespace
+  `@AustralSeo`.
+- **BREAKING** The container parameter `austral_entity_seo` is renamed `austral_seo`; the XML namespace of the
+  configuration is `https://austral.dev/schema/dic/austral_seo`.
+- **BREAKING** `#[UrlParameterObject]`: arguments `(methodGenerateLastPath, methodUrlName, keyForObjectLink, route)`;
+  `methodUrlName` is now the second argument (third in 3.1).
+- **BREAKING** `austral_path()` and `austral_url()` take the target (entity, `UrlParameter` or `IndexedUrl`), the
+  parameters and an optional `UrlContext`; the route is no longer an argument (route of the entity or
+  `austral_seo.routes.page`), and `"current"` or a domain id is no longer accepted.
+- **BREAKING** `UrlParameterTrait`: `getUrlParameter(?UrlContext)` returns an `IndexedUrl` read from the index
+  (`null` when the object has no URL); `addUrlParameter()`, `getUrlParameters()` and `setUrlParameters()` are removed.
+  The entity implements `UrlParameterAwareInterface`.
+- **BREAKING** `TreePageInterface` only requires `getTreePageParent(?string $domainId = null)`; `TreePageParentTrait`
+  keeps a parent by domain (`addTreePageParent($parent, ?string $domainId = null)`).
+- **BREAKING** `UrlParameter`: `objectRelation` is split into `objectClass` and `objectId`; `status` is the enum
+  `PublicationStatus` of contracts; new fields `domainId`, `access`, `passwordLists`; `language` is required. See the
+  database section of UPGRADE-4.0.
+- **BREAKING** `Redirection`: the relation `relationEntityName`/`relationEntityId` is replaced by `urlParameter`
+  (foreign key, `SET NULL` when the URL is deleted); `isActive`, `isAutoGenerate`, `statusCode` (default 301) and
+  `language` are required.
+- **BREAKING** Destinations of the redirections (`Validator\UrlDestinationRules`, `Validator\AllowedDomain`): an
+  internal path, with an optional query and fragment (`/search?q=shoes`), or an absolute `http`/`https` URL of
+  `austral_seo.redirection.allowed_domains`; `\`, spaces, control characters, `//` at the start, `@` in the authority
+  and other schemes are refused. An internal destination is stored without its `/` around the path.
+- **BREAKING** The command `austral:seo:url-parameter` is replaced by `austral:seo:generate`.
+- **BREAKING** The admin bridge is written for admin-bundle 4: the modules are added by `prepend()`
+  (`AdminModulesPrepender`); the module of the URLs is `seo/url` (`seo/seo` in 3.1); the parameters
+  `austral.admin.class.*` and `austral.admin.modules.entity_seo_bundle.*` are not kept.
+- **BREAKING** The protection of the pages is managed by seo-bundle, for any entity with a URL; it replaces the
+  columns `security`, `security_password` and `security_role` of `UrlParameter`.
+- `austral_seo.nb_characters.ref_title` and `ref_description` are integers (at least 1).
+- The bridges are loaded from the registered bundles, not from `config/bundles.php` of the application.
+
 ### Fixed
 
+- No URL is created or loaded when an entity is read (`postLoad`): the URLs of all the domains and languages are no
+  longer loaded on each request.
+- The services keep nothing from one request to the next (`kernel.reset`).
+- Every flush is handled, not only the first one.
+- A copy gets `<segment>-copy` once, instead of `-copy--copy-`.
+- The chains of redirections are updated (`X → old` becomes `X → new`).
+- An old path is no longer resolved as a page after its URL changed.
+- The URLs of an object are searched by domain (the language was given instead of the domain).
+- No query on fields that do not exist (`retreiveByEntity()`).
+- No DQL built with the language in the string (injection): every value is a parameter.
+- The counters of the statuses of the dashboard.
+- The shared router is no longer changed to generate a URL of another domain.
+- The messages of `AllowedDomain` are translated (they were in French, written in the code).
+- Open redirection: a destination with `\`, a control character or `@` in its authority, or without `http(s)://`, is
+  no longer accepted (only `parse_url()` was used, and only on `http(s)://` values).
+
 ### Removed
+
+- **BREAKING** `Annotation/` (`@UrlParameterObject`, `@UrlParameterAction`).
+- **BREAKING** The attribute `#[UrlParameterAction]`.
+- **BREAKING** `Entity\Traits\EntitySeoTrait` and `Entity\Traits\EntityRobotTrait`, with their columns on the entities
+  of the application (`ref_title`, `ref_description`, `ref_url`, `ref_url_last`, `canonical`, `homepage_id`,
+  `status`, `is_index`, `is_follow`, `in_sitemap`).
+- **BREAKING** `Services\UrlParameterManagement`, `Services\RedirectionManagement`, `Services\UrlParameterMigrate` and
+  the migration of the 3.0 values; the migration of the 3.1 data will be given by upgrade-bundle.
+- **BREAKING** `Model\UrlParametersByDomain`, `Routing\AustralRouting`, `TwigExtension\RoutingExtension` (replaced by
+  `Twig\SeoExtension`).
+- **BREAKING** The admin screen of the URL conflicts (`Admin\UrlConflictAdmin`, module `seo/url-conflict`): the paths
+  are unique. `Admin\SeoAdmin` and `Admin\RedirectionAdmin` are replaced by the classes of `Bridge\Admin`.
+- **BREAKING** `Column\UrlParameterStatus`, `Form\Field\PathField`, `Form\Type\UrlParameterFormType`.
+- **BREAKING** `Event\UrlParameterEvent` and `EventSubscriber\UrlParameterSubscriber` (events
+  `austral.seo.url_parameter.start` and `austral.seo.url_parameter.finish`).
+- **BREAKING** `ORM\QueryConditionUrlParameter*`, `Listener\UrlParameterQueryBuilderListener`,
+  `Listener\ConfigurationCheckerListener`, `Listener\ModuleListener`, `Listener\FormListener`,
+  `Listener\DashboardListener` and `Listener\ElasticSearchListener` of 3.1 (the admin and Elasticsearch listeners are in
+  `Bridge\Admin` and `Bridge\ElasticSearch`).
+- **BREAKING** Fields of `UrlParameter`: `inCacheEnabled`, `isVirtual`, `objectKeyname`, `objectRelation`,
+  `actionRelation`, `actionParameters`, `keyLink`, `security`, `securityPassword`, `securityRole`.
+- **BREAKING** Fields of `Redirection`: `relationEntityName`, `relationEntityId`.
+- **BREAKING** The service ids of 3.1 (`austral.seo.routing`, `austral.seo.url_parameter.management`,
+  `austral.seo.redirection.management`, `austral.seo.url_parameter.migrate`, `twig.extension.seo`...).
+- **BREAKING** The container parameter `austral_entity_seo`.
 
 ## [3.1.0] - 2022-09-17
 

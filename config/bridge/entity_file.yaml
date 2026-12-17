@@ -1,0 +1,15 @@
+# Services of the bridge with entity-file-bundle, loaded only when AustralEntityFileBundle is enabled
+# (AustralSeoExtension).
+services:
+
+  # AUSTRAL_FILE_ACCESS: the private files of the published URLs open to the visitor (public, or protected and opened)
+  # and of the owners without URL given as public (FileOwnerEvent: library, navigation)
+  Austral\SeoBundle\Bridge\EntityFile\FileAccessVoter:
+    arguments:
+      $urlIndex:           '@Austral\SeoBundle\Index\UrlIndex'
+      $protectionChecker:  '@Austral\SeoBundle\Protection\ProtectionChecker'
+      $eventDispatcher:    '@event_dispatcher'
+      $urlObjectRegistry:  '@Austral\SeoBundle\Mapping\UrlObjectRegistry'
+      $urlContextProvider: '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+    tags:
+      - { name: security.voter }

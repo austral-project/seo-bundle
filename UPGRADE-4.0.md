@@ -1,10 +1,15 @@
 # Upgrade from 3.1 to 4.0
 
+seo-bundle 4.0 is a complete rewrite: every class of 3.1 is removed or replaced, without compatibility layer. Read
+the whole document before you update the database: the [database](#database) section explains how to keep the data.
+
 ## Requirements
 
 - PHP 8.4 minimum
 - Symfony 7.4
 - Doctrine ORM 3
+- austral/cache-bundle, austral/contracts, austral/entity-bundle, austral/entity-file-bundle, austral/http-bundle and
+  austral/tools-bundle 4.0
 
 ## Update the dependencies
 
@@ -15,15 +20,355 @@
 
 All `austral/*` packages must be upgraded to `^4.0` at the same time.
 
+Import the routes of the bundle at the root of the site (the Flex recipe does it):
+
+```yaml
+# config/routes/austral_seo.yaml
+austral_seo:
+    resource: '@AustralSeoBundle/config/routes.yaml'
+```
+
+They declare `/sitemap.xml`, `/sitemap-{context}-{page}.xml`, `/robots.txt` and `POST /austral-seo/unlock`. Remove
+the routes of the application on the same paths.
+
+> **Warning:** a static file `public/robots.txt` or `public/sitemap.xml` is served by the web server before Symfony:
+> the routes of the bundle are then never called. Delete these files.
+
 ## Breaking changes
 
-<!--
-For each break: what changes, why, and a before / after example.
+### Configuration
 
-### Annotations replaced by attributes
+The container parameter `austral_entity_seo` is renamed `austral_seo` (the root of the configuration is still
+`austral_seo`). The XML namespace is `https://austral.dev/schema/dic/austral_seo`.
+
+```bash
+grep -rl 'austral_entity_seo' config/ src/ | xargs sed -i 's/austral_entity_seo/austral_seo/g'
+```
+
+`redirection.auto`, `redirection.allowed_domains`, `nb_characters.ref_title` and `nb_characters.ref_description` keep
+their names; `ref_title` and `ref_description` must be integers. New keys: `languages`, `defaults`, `routes.page`,
+`routes.homepage`, `protection.role`, `protection.session_ttl`, `robots.rules`, `robots.ai_profile` (see the
+[README](README.md#configuration)).
+
+`routes.page` (default `austral_website_page`) is the route of the pages, with the parameter `slug`, and
+`routes.homepage` (default `austral_website_homepage`) the route of the URL whose path is empty. Set them when your
+site uses other routes.
+
+On a single domain, set the languages of the site in `austral_seo.languages` (the default locale of the application
+otherwise): seo-bundle no longer reads the domains of http-bundle. With several domains, install domain-bundle 4: its
+provider gives the contexts from the domains, and `austral_seo.languages` and `austral_seo.defaults` stay the fallback
+(a site whose domain has no language, a setting that no domain sets).
+
+### Entities of the application
+
+The entities of the application are created from the skeletons `src/Skeleton/Entity/`, with PHP attributes. Replace
+`src/Entity/Austral/SeoBundle/UrlParameter.php` and `Redirection.php`, and add `PasswordList.php` and `Password.php`:
 
 Before:
-    /** @Austral\Field(...) */
+
+```php
+/**
+ * @ORM\Table(name="austral_seo_url_parameter")
+ * @ORM\Entity(repositoryClass="Austral\SeoBundle\Repository\UrlParameterRepository")
+ * @ORM\HasLifecycleCallbacks
+ */
+class UrlParameter extends BaseUrlParameter
+```
+
 After:
-    #[Austral\Field(...)]
--->
+
+```php
+#[ORM\Table(name: 'austral_seo_url_parameter')]
+#[ORM\UniqueConstraint(name: 'austral_seo_url_parameter_object', columns: ['domain_id', 'language', 'object_class', 'object_id'])]
+#[ORM\UniqueConstraint(name: 'austral_seo_url_parameter_path', columns: ['domain_id', 'language', 'path'])]
+#[ORM\Index(name: 'austral_seo_url_parameter_object_class_id', columns: ['object_class', 'object_id'])]
+#[ORM\Entity(repositoryClass: UrlParameterRepository::class)]
+#[ORM\HasLifecycleCallbacks]
+class UrlParameter extends BaseUrlParameter
+```
+
+The indexes are declared on the entities of the application: keep them when you write your own class.
+
+`UrlParameter`:
+
+| 3.1 | 4.0 |
+|-----|-----|
+| `getObjectRelation()` / `setObjectRelation('Class::id')` | `getObjectClass()`, `getObjectId()` and their setters |
+| `getStatus(): string`, constants `UrlParameterInterface::STATUS_*` | `getStatus(): PublicationStatus` (`Austral\Contracts\Enum\PublicationStatus`, same values) |
+| `getSecurity()`, `getSecurityPassword()`, `getSecurityRole()` | `getAccess(): UrlAccess` (`public`, `protected`) and `getPasswordLists()`, see [Protection](#protection) |
+| `getInCacheEnabled()`, `getIsVirtual()`, `getObjectKeyname()`, `getActionRelation()`, `getActionParameters()`, `getKeyLink()` | removed |
+| domain of `FilterByDomainTrait` (http-bundle) | `getDomainId()` / `setDomainId()` of the entity, `null` on a single domain; `getContext(): UrlContext` |
+
+`Redirection`:
+
+| 3.1 | 4.0 |
+|-----|-----|
+| `getRelationEntityName()`, `getRelationEntityId()` | `getUrlParameter()`: the URL of the automatic redirection, `null` when it is deleted |
+| `getStatusCode(): ?int` | `getStatusCode(): int`, 301 by default (302 and 410 possible) |
+| domain of `FilterByDomainTrait` (http-bundle) | `getDomainId()`, always set except on a single domain |
+
+### `#[UrlParameterObject]`
+
+The annotation is removed; the attribute changes the order of its arguments and gets `route`.
+
+Before:
+
+```php
+use Austral\SeoBundle\Annotation\UrlParameterObject;
+
+/**
+ * @UrlParameterObject(methodGenerateLastPath="getTitle", keyForObjectLink="Page", methodUrlName="getTitle")
+ */
+class Page extends Entity
+```
+
+After:
+
+```php
+use Austral\SeoBundle\Attribute\UrlParameterObject;
+use Austral\SeoBundle\Entity\Interfaces\UrlParameterAwareInterface;
+use Austral\SeoBundle\Entity\Traits\UrlParameterTrait;
+
+#[UrlParameterObject(methodGenerateLastPath: 'getTitle', methodUrlName: 'getTitle', keyForObjectLink: 'Page')]
+class Page extends Entity implements UrlParameterAwareInterface
+{
+  use UrlParameterTrait;
+}
+```
+
+```bash
+grep -rl 'Austral\\SeoBundle\\Annotation\\UrlParameterObject' src/ \
+  | xargs sed -i 's/Austral\\SeoBundle\\Annotation\\UrlParameterObject/Austral\\SeoBundle\\Attribute\\UrlParameterObject/g'
+```
+
+Then write the attribute in place of the annotation by hand.
+
+> **Warning:** in 3.1, the arguments were `(methodGenerateLastPath, keyForObjectLink, methodUrlName)`; in 4.0 they are
+> `(methodGenerateLastPath, methodUrlName, keyForObjectLink, route)`. An attribute written with positional arguments,
+> `#[UrlParameterObject('getTitle', 'Page', 'getName')]`, still compiles but swaps the key of the links and the name
+> of the URL. Use named arguments.
+
+`#[UrlParameterAction]` and `@UrlParameterAction` are removed (they were never used): delete them.
+
+### Entity traits
+
+`EntitySeoTrait` and `EntityRobotTrait` are removed. The SEO and the robots of a page are the fields of its URL
+(`seoTitle`, `seoDescription`, `seoCanonical`, `isIndex`, `isFollow`, `inSitemap`, `status`).
+
+> **Warning:** the columns of these traits on the tables of your entities (`ref_title`, `ref_description`, `ref_url`,
+> `ref_url_last`, `canonical`, `homepage_id`, `status`, `is_index`, `is_follow`, `in_sitemap`) are dropped by the next
+> `doctrine:migrations:diff`. Keep them until their values are moved, see [Database](#database).
+
+`UrlParameterTrait`:
+
+| 3.1 | 4.0 |
+|-----|-----|
+| `getUrlParameter(string $domainId = 'master', ?string $language = null): ?UrlParameter` | `getUrlParameter(?UrlContext $context = null): ?IndexedUrl` (the current context by default) |
+| `addUrlParameter()`, `getUrlParameters()`, `setUrlParameters()` | removed |
+
+The entity implements `UrlParameterAwareInterface`. `getUrlParameter()` reads the compact index of the URLs, without
+SQL query, and never creates a URL.
+
+> **Warning:** `IndexedUrl` has the id, path, name, status, access, language and domain of the URL, not its SEO
+> fields. A template that reads `page.urlParameter.seoTitle` gives an empty value without `strict_variables`, without
+> error. Use `<twig:Austral:SeoHead />` or `SeoMetadata` for the SEO of the page, and the entity manager
+> `austral.entity_manager.url_parameter` when you need the entity.
+
+`TreePageInterface` only requires `getTreePageParent(?string $domainId = null): ?TreePageInterface` (`"current"` is no
+longer a value). `TreePageParentTrait::addTreePageParent($parent, ?string $domainId = null)` returns the object.
+
+### Links: `austral_path()` and `austral_url()`
+
+The route is no longer an argument: it is the route of the entity (`#[UrlParameterObject(route: ...)]`) or
+`austral_seo.routes.page`.
+
+| 3.1 | 4.0 |
+|-----|-----|
+| `austral_path(route, object, parameters, domainId = 'current', relative = false)` | `austral_path(target, parameters = {}, context = null)` |
+| `austral_url(route, object, parameters, domainId = 'current', schemeRelative = false)` | `austral_url(target, parameters = {}, context = null)` |
+
+```diff
+- <a href="{{ austral_path('austral_website_page', page) }}">
++ <a href="{{ austral_path(page) }}">
+```
+
+```bash
+grep -rlE "austral_(path|url)\(\s*'austral_website_page'" templates/ \
+  | xargs sed -i -E "s/austral_(path|url)\(\s*'austral_website_page'\s*,\s*/austral_\1(/g"
+```
+
+> **Warning:** check the other calls by hand (`grep -rn "austral_path\|austral_url" templates/`):
+> - a call with another route now uses the route of the entity: set `#[UrlParameterObject(route: ...)]` on the entity,
+>   or the page links to `austral_seo.routes.page`;
+> - a call with a route and without object must become `path()` or `url()` of Symfony;
+> - the domain (`'current'`, an id) is replaced by a `UrlContext`; the relative and scheme-relative forms are no longer
+>   arguments (`UrlGenerator::generate()` takes a reference type in PHP).
+
+### Services
+
+The services are defined explicitly; their ids are the class names, private. Only the public aliases can be fetched
+from the container.
+
+| 3.1 | 4.0 |
+|-----|-----|
+| `austral.seo.config` | unchanged (`SeoConfiguration`) |
+| `austral.entity_manager.url_parameter`, `austral.entity_manager.redirection` | unchanged |
+| — | `austral.entity_manager.password_list` |
+| `austral.seo.routing` (`AustralRouting`) | `austral.seo.url_generator` (`Routing\UrlGenerator`: `path()`, `url()`, `generate()`) |
+| `austral.seo.url_parameter.management` (`UrlParameterManagement`) | removed: `austral.seo.url_resolver` (`Routing\UrlResolver`) to find the URL of a path, `Index\UrlIndex` to find the URL of an object |
+| `austral.seo.redirection.management`, `austral.seo.url_parameter.migrate` | removed |
+| `twig.extension.seo` | removed: `Twig\SeoExtension` |
+| `austral.seo.allowed_domain.validator`, `austral.seo.url_parameter.event_subscriber`, `austral.seo.doctrine.listener`, `austral.seo.entity_mapping.listener`, `austral.seo.elastic_search.listener`, `austral.seo.entity_manager.listener`, `austral.seo.query_builder.listener`, `austral.seo.url_parameter_form_type`, `austral.seo.url_parameter.command`, `austral.seo.configuration_checker.listener`, `austral.seo.dashboard.listener`, `austral.seo.module.listener`, `austral.seo.form.listener` | removed |
+
+```diff
+- $container->get('austral.seo.routing')->getPath('austral_website_page', $page)
++ $urlGenerator->path($page)   // Austral\SeoBundle\Routing\UrlGenerator
+```
+
+The URL context replaces the domain id: `Context\UrlContextProviderInterface` gives the current context and the
+contexts of the site. On a site with several domains, install domain-bundle 4: its bridge with seo-bundle replaces the
+default provider (see the section "URL contexts (seo-bundle)" of its README).
+
+### Generation of the URLs
+
+The URLs are generated only when the objects are written (flush, copy, command), never when they are read. A URL is
+unique in its context (domain + language): a path already taken gets a suffix (`-2`, `-3`...). Each URL has its own
+last segment; a change in one domain or language is not copied to the others.
+
+The command is renamed:
+
+```bash
+grep -rl 'austral:seo:url-parameter' . --include='*.sh' --include='*.yaml' --include='*.yml' --include='Makefile' \
+  | xargs sed -i 's/austral:seo:url-parameter/austral:seo:generate/g'
+```
+
+`austral:seo:generate` takes an optional `--context=<key>` (`default_fr`, `domain-<id>_en`...).
+
+The events `austral.seo.url_parameter.start` and `austral.seo.url_parameter.finish` (`UrlParameterEvent`) are removed.
+
+> **Warning:** a listener of the application on these events is no longer called, without error.
+
+### Redirections
+
+A redirection always belongs to a context (domain + language). Its destination is an internal path, with an optional
+query and fragment (`/search?q=shoes`), or an absolute `http`/`https` URL whose host is in
+`austral_seo.redirection.allowed_domains`. `\`, spaces, control characters, `//` at the start, `@` in the authority
+and other schemes are refused: `Redirection::setUrlDestination()` stores `null` for such a value. An internal
+destination is stored without the `/` around its path: the site builds the `Location` with a `/` before it.
+
+The messages of `AllowedDomain` are translation keys of the domain `validators`
+(`austral_seo.allowed_domain.not_allowed`, `austral_seo.allowed_domain.invalid`).
+
+### SEO of the pages, sitemap and robots.txt
+
+The SEO tags of a page are rendered by `<twig:Austral:SeoHead />` (`Seo\SeoMetadata`), with `hreflang`. The sitemap and
+robots.txt are served by seo-bundle (see [Update the dependencies](#update-the-dependencies)).
+
+### Protection
+
+The columns `security`, `security_password` and `security_role` of `UrlParameter` are removed. A URL is `public` or
+`protected`; a protected URL is opened by the role `austral_seo.protection.role` (`ROLE_SEO_PROTECTED_ACCESS` by
+default) or `ROLE_ROOT`, or by a password of one of its password lists (see [docs/protection.md](docs/protection.md)).
+Give the role to the users who must see every protected page.
+
+The protection is checked only when the site sets the URL of the request
+(`UrlResolver::setRequestUrlParameter()`) before `kernel.controller`.
+
+> **Warning:** the protections of 3.1 are not converted: a page protected in 3.1 is public in 4.0 until its access and
+> its password lists are set again.
+
+### Administration (admin-bundle 4)
+
+The modules are added by `prepend()`; the parameters of 3.1 are not kept:
+
+| 3.1 | 4.0 |
+|-----|-----|
+| `austral.admin.modules.entity_seo_bundle.seoConfig.*.enabled: false` | `austral_admin: { modules: { seo: { children: { url: { enabled: false } } } } }` |
+| `austral.admin.class.seo.class`, `austral.admin.class.redirection.class` | `austral_admin: { modules: { seo: { children: { url: { class: App\Admin\UrlParameterAdmin } } } } }` |
+| `austral.admin.class.urlConflict.class` | removed: the paths are unique, there are no conflicts |
+| module `seo/seo` (`Admin\SeoAdmin`) | module `seo/url` (`Bridge\Admin\UrlParameterAdmin`) |
+| module `seo/redirection` (`Admin\RedirectionAdmin`) | module `seo/redirection` (`Bridge\Admin\RedirectionAdmin`) |
+| module `seo/url-conflict` (`Admin\UrlConflictAdmin`) | removed |
+| — | module `seo/password-list` (`Bridge\Admin\PasswordListAdmin`) |
+
+> **Warning:** the parameters `austral.admin.class.*` and `austral.admin.modules.entity_seo_bundle.*` are ignored
+> without error: an Admin class of the application set there is no longer used. Move it to `austral_admin.modules`.
+
+The roles follow the path of the module (rule of admin-bundle 4): the redirections keep `ROLE_SEO_REDIRECTION...`; the
+module of the URLs, renamed `url`, uses the roles `ROLE_SEO_URL...`, and the password lists `ROLE_SEO_PASSWORD_LIST...`.
+Run `php bin/console austral:admin:roles` to create them, then give them to the groups that had the roles of the
+module `seo/seo`. The role `ROLE_SEO_PROTECTION` is needed to change the protection of a URL in the SEO forms.
+
+The templates of 3.1 (`@AustralSeo/Admin/...`, `@AustralSeo/Form/...`, `@AustralSeo/List/...`) are removed.
+
+> **Warning:** an override of these templates in `templates/bundles/AustralSeoBundle/` is no longer used, without
+> error. The templates of 4.0 are in `templates/admin/`, `templates/components/`, `templates/protection/` and
+> `templates/sitemap/` of the bundle (kebab-case).
+
+The 3.1 classes `Column\UrlParameterStatus`, `Form\Field\PathField` and `Form\Type\UrlParameterFormType` are removed:
+the lists of the objects with a URL get their status columns, the column "URL access" and the status filter from the
+bridge, and their forms get the SEO fieldsets.
+
+### Elasticsearch
+
+The listener is in `Bridge\ElasticSearch\` and loaded only when elastic-search-bundle is enabled. Only the published
+and public URLs are indexed: reindex after the upgrade.
+
+## Database
+
+The table names `austral_seo_url_parameter` and `austral_seo_redirection` do not change. The migration of the data of
+3.1 (object relations, domains, protections, values of `EntitySeoTrait` and `EntityRobotTrait`) will be provided later
+by upgrade-bundle.
+
+> **Warning:** `doctrine:migrations:diff` drops the removed columns and creates the new ones: the values of
+> `object_relation`, of the domain column, of `relation_entity_*` and of the columns of the traits are lost. Back up the
+> database, then, before you run the migration, edit it (or prepare the tables) so that nothing is dropped before the
+> data are moved:
+> - rename the domain column instead of dropping it and creating `domain_id`;
+> - add the new `NOT NULL` columns as nullable, fill them, then make them `NOT NULL`;
+> - create the unique indexes after the data are filled: the paths in conflict in 3.1 (same domain, language and path)
+>   must be renamed first, or the index cannot be created;
+> - keep the removed columns until their values are moved, and drop them after (a later diff proposes it again).
+>
+> On a single domain, the URLs and the redirections of 4.0 have `domain_id` `NULL`.
+
+### `austral_seo_url_parameter`
+
+| Change | Columns |
+|--------|---------|
+| Removed | `object_relation` (replaced by `object_class` + `object_id`), `object_keyname`, `action_relation`, `security`, `security_password`, `security_role`, `in_cache_enabled` |
+| Changed | `domain_id` keeps its 3.1 name (mapped by `FilterByDomainTrait` of http-bundle 3.1 as `VARCHAR(255)`) and becomes `VARCHAR(40)`, nullable. Check that no value is longer than 40 characters before the migration (invalid values such as `<id>/fr` exist in some 3.1 databases), and that the 3.1 value `for-all-domains` is handled by the data migration |
+| Added | `object_class` (`VARCHAR(255) NOT NULL`), `object_id` (`VARCHAR(64) NOT NULL`), `is_tree_view` (`BOOLEAN NOT NULL DEFAULT 1`), `access` (`VARCHAR(20) NOT NULL DEFAULT 'public'`), `cropper_data` (JSON, nullable, crop of the social image) |
+| Changed | `language` `NOT NULL`; `is_index`, `is_follow`, `in_sitemap` default `1` |
+| Kept | `id`, `path`, `path_last`, `name`, `status` (same values: `published`, `unpublished`, `draft`), `seo_title`, `seo_description`, `seo_canonical`, `social_title`, `social_description`, `social_image`, `created`, `updated` |
+| Indexes | unique `austral_seo_url_parameter_object` (`domain_id`, `language`, `object_class`, `object_id`); unique `austral_seo_url_parameter_path` (`domain_id`, `language`, `path`); `austral_seo_url_parameter_object_class_id` (`object_class`, `object_id`) |
+
+### `austral_seo_redirection`
+
+| Change | Columns |
+|--------|---------|
+| Removed | `relation_entity_name`, `relation_entity_id` (replaced by `url_parameter_id`) |
+| Changed | `domain_id` keeps its 3.1 name (mapped by `FilterByDomainTrait` of http-bundle 3.1 as `VARCHAR(255)`) and becomes `VARCHAR(40)`, nullable. Check that no value is longer than 40 characters before the migration (invalid values such as `<id>/fr` exist in some 3.1 databases), and that the 3.1 value `for-all-domains` is handled by the data migration |
+| Added | `url_parameter_id` (`VARCHAR(40)`, nullable, foreign key to `austral_seo_url_parameter.id`, `ON DELETE SET NULL`) |
+| Changed | `status_code` `NOT NULL DEFAULT 301`; `is_active` and `is_auto_generate` `NOT NULL DEFAULT 0`; `language` `NOT NULL` |
+| Kept | `id`, `url_source`, `url_destination`, `created`, `updated` |
+| Indexes | `austral_seo_redirection_source` (`domain_id`, `language`, `url_source`, `is_active`) |
+
+### New tables
+
+| Table | Columns |
+|-------|---------|
+| `austral_seo_password_list` | `id`, `name`, `created`, `updated` |
+| `austral_seo_password` | `id`, `password_list_id` (foreign key, `ON DELETE CASCADE`), `label`, `hash`, `is_active` (default `1`), `expires_at`, `created`, `updated` |
+| `austral_seo_url_parameter_password_list` | `url_parameter_id`, `password_list_id` (foreign keys, `ON DELETE CASCADE`) |
+
+Then:
+
+```bash
+php bin/console doctrine:migrations:diff
+# edit the migration as explained above
+php bin/console doctrine:migrations:migrate
+```
+
+Run `php bin/console austral:seo:generate` only once the URLs of 3.1 are moved to the new columns: on rows without
+`object_class` and `object_id`, it creates new URLs, with new paths, beside the old ones.

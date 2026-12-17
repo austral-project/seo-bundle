@@ -1,0 +1,13 @@
+services:
+
+  ##### Command to generate the URLs of the objects
+  Austral\SeoBundle\Command\GenerateCommand:
+    arguments:
+      $entityManager:         '@doctrine.orm.entity_manager'
+      $urlObjectRegistry:     '@Austral\SeoBundle\Mapping\UrlObjectRegistry'
+      $urlParameterGenerator: '@Austral\SeoBundle\Generator\UrlParameterGenerator'
+      $urlContextProvider:    '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+    calls:
+      - [ setEventDispatcher, [ '@event_dispatcher' ] ]
+    tags:
+      - { name: console.command, command: 'austral:seo:generate' }

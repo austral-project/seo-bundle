@@ -1,0 +1,28 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Austral:SeoHead: the SEO tags of the <head> of a page (SeoMetadata). Every value is escaped.
+ # Override it in templates/bundles/AustralSeoBundle/components/seo-head/seo-head.html.twig.
+ #}
+{%- set metadata = this.metadata -%}
+{%- if metadata.title is not null %}
+<title>{{ metadata.title }}</title>
+{%- endif %}
+{%- if metadata.description is not null %}
+<meta name="description" content="{{ metadata.description }}">
+{%- endif %}
+<meta name="robots" content="{{ metadata.robots }}">
+{%- if metadata.canonical is not null %}
+<link rel="canonical" href="{{ metadata.canonical }}">
+{%- endif %}
+{%- for alternate in metadata.alternates %}
+<link rel="alternate" hreflang="{{ alternate.hreflang }}" href="{{ alternate.url }}">
+{%- endfor %}
+{%- for property, content in metadata.openGraph %}
+<meta property="{{ property }}" content="{{ content }}">
+{%- endfor %}
+{%- for name, content in metadata.twitter %}
+<meta name="{{ name }}" content="{{ content }}">
+{%- endfor %}

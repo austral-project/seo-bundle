@@ -1,0 +1,14 @@
+# Rule of the uploads of the social images (UrlParameter::$socialImage), merged with the rules of the application by
+# entity-file-bundle (EntityFileCompiler): the application changes it in austral_entity_file.uploads.social_image.
+parameters:
+
+  austral_entity_file.uploads.seo_bundle:
+    social_image:
+      size:
+        max: "10M"
+      mimeTypes:
+        - 'image/jpg'
+        - 'image/jpeg'
+        - 'image/png'
+        - 'image/gif'
+        - 'image/webp'

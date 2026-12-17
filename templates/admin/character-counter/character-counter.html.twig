@@ -1,0 +1,11 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Counter of the characters left of a field (slot "after" of the field, UrlParameterFields), read by the component
+ # counter of design-bundle (assets/components/form/fields/input/counter.js: data-counter, data-counter-initial,
+ # data-counter-keyup, element .counter). Variables: form (the field), max (characters advised).
+ #}
+{%- set length = form.vars.value is iterable ? 0 : (form.vars.value|default('')|length) -%}
+<span data-counter="" data-counter-initial="{{ max }}" data-counter-keyup="#{{ form.vars.id }}" class="{{ length > max ? 'is-negative' : '' }}"><span class="counter">{{ max - length }}</span></span>

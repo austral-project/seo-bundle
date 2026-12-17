@@ -1,0 +1,19 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Keys of the internal links of an object (FormListener, configuration of the developers). Variables: linkKey
+ # ("<class>:<id>") and urlParameters (the URLs of the object, one by context).
+ #}
+{%- trans_default_domain 'austral' -%}
+<dl class="austral-admin-details">
+  <dt>{{ 'fields.internalLink.generic'|trans }}</dt>
+  <dd><code class="austral-admin-code">{{ linkKey }}</code></dd>
+  {%- for urlParameter in urlParameters %}
+    {%- if not urlParameter.isCreate %}
+      <dt>{{ 'fields.internalLink.entitled'|trans }} {{ urlParameter.language }}</dt>
+      <dd><code class="austral-admin-code">UrlParameter:{{ urlParameter.id }}</code></dd>
+    {%- endif %}
+  {%- endfor %}
+</dl>

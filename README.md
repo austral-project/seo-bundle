@@ -6,7 +6,7 @@
 [![Symfony](https://img.shields.io/badge/symfony-7.4-black)](https://symfony.com/releases/7.4)
 [![License](https://img.shields.io/github/license/austral-project/seo-bundle)](LICENSE)
 
-Seo for Austral
+URLs, redirections, SEO, sitemap, robots.txt and protection of the pages of the Austral entities.
 
 > This bundle is part of [Austral](https://github.com/austral-project), a modular back office and CMS for Symfony.
 
@@ -14,6 +14,15 @@ Seo for Austral
 
 - PHP 8.4 or higher
 - Symfony 7.4
+- Doctrine ORM 3
+- [austral/cache-bundle](https://github.com/austral-project/cache-bundle), [austral/entity-bundle](https://github.com/austral-project/entity-bundle),
+  [austral/entity-file-bundle](https://github.com/austral-project/entity-file-bundle) and
+  [austral/http-bundle](https://github.com/austral-project/http-bundle) 4.x
+- `symfony/rate-limiter`, `symfony/security-csrf` and `symfony/ux-twig-component` (installed with the bundle)
+
+Optional: [austral/admin-bundle](https://github.com/austral-project/admin-bundle) 4 (modules and SEO of the forms),
+[austral/domain-bundle](https://github.com/austral-project/domain-bundle) 4 (several domains) and
+[austral/elastic-search-bundle](https://github.com/austral-project/elastic-search-bundle) 4 (a document by URL).
 
 ## Installation
 
@@ -30,19 +39,351 @@ return [
 ];
 ```
 
+Then, without Flex:
+
+- create the entities of the application from the skeletons `src/Skeleton/Entity/` (namespace
+  `App\Entity\Austral\SeoBundle`): `UrlParameter` (table `austral_seo_url_parameter`), `Redirection`
+  (`austral_seo_redirection`), `PasswordList` (`austral_seo_password_list`) and `Password` (`austral_seo_password`);
+  replace `##php##` by `<?php`. Other classes are set with the parameters `austral.entity.url_parameter.class`,
+  `austral.entity.redirection.class`, `austral.entity.password_list.class` and `austral.entity.password.class`;
+- import the routes at the root of the site (no prefix):
+
+  ```yaml
+  # config/routes/austral_seo.yaml
+  austral_seo:
+      resource: '@AustralSeoBundle/config/routes.yaml'
+  ```
+
+- update the database schema (`doctrine:migrations:diff`, then `doctrine:migrations:migrate`). To upgrade from 3.1,
+  read [UPGRADE-4.0](UPGRADE-4.0.md#database) first.
+
 ## Configuration
+
+All the keys, with their default values:
 
 ```yaml
 # config/packages/austral_seo.yaml
 austral_seo:
-    # ...
+    # Languages of the site: one URL context by language (with domain-bundle: of a site whose domain has no language).
+    # Empty: the default locale of the application (kernel.default_locale).
+    languages: []                       # e.g. [fr, en]
+
+    # SEO settings of the contexts (with domain-bundle: when the domains do not set them)
+    defaults:
+        index: true                     # pages can be indexed by the search engines
+        follow: true                    # the search engines can follow the links of the pages
+        title_suffix: ~                 # added to the title of every page but the homepage
+        title_suffix_homepage: ~        # added to the title of the homepage
+
+    # Routes of the URLs; an entity changes the route of its pages with #[UrlParameterObject(route: ...)]
+    routes:
+        page: austral_website_page          # route with the parameter "slug" (path of the URL)
+        homepage: austral_website_homepage  # route of the URL whose path is empty, without "slug"
+
+    redirection:
+        auto: true                      # a redirection is created when the path of a URL changes
+        allowed_domains: []             # hosts allowed as destination of an absolute redirection
+
+    protection:
+        role: ROLE_SEO_PROTECTED_ACCESS # opens every protected URL (ROLE_ROOT always does)
+        session_ttl: 0                  # seconds a password stays valid in the session, 0: the life of the session
+
+    robots:
+        rules: []                       # groups of rules of robots.txt, see below
+        ai_profile: open                # open, cited or closed
+
+    # Characters advised in the admin (counter of the SEO fields)
+    nb_characters:
+        ref_title: 70
+        ref_description: 150
 ```
+
+`languages` and `defaults` are read by the default URL context provider (single domain). With domain-bundle, the
+domains give the contexts and their settings, and `languages` and `defaults` stay the fallback: `languages` for a site
+whose domain has no language, `defaults` for a setting that no domain sets (see [URL contexts](#url-contexts)).
+
+`robots.rules` is a list of groups; `user_agent` takes one value or a list:
+
+```yaml
+austral_seo:
+    robots:
+        rules:
+            - { user_agent: '*', allow: ['/'], disallow: ['/search'] }
+            - { user_agent: [Googlebot, Bingbot], disallow: ['/private'] }
+        ai_profile: cited
+```
+
+| `ai_profile` | Robots of the AI |
+|--------------|------------------|
+| `open` | all allowed (no extra group) |
+| `cited` | the robots that train models are refused (`GPTBot`, `ClaudeBot`, `Google-Extended`, `CCBot`...); the robots that search and cite pages are allowed |
+| `closed` | the robots that train models and the robots that search and cite pages are refused (`OAI-SearchBot`, `PerplexityBot`, `Claude-SearchBot`...) |
+
+The lists are the constants `RobotsTxtBuilder::AI_TRAINING_ROBOTS` and `RobotsTxtBuilder::AI_SEARCH_ROBOTS`.
+
+The bundle also configures two rate limiters for the password form of the protected URLs, which the application can
+change in `framework.rate_limiter`:
+
+```yaml
+framework:
+    rate_limiter:
+        austral_seo_unlock:     { policy: sliding_window, limit: 5, interval: '1 minute' }   # by IP
+        austral_seo_unlock_url: { policy: sliding_window, limit: 20, interval: '1 minute' }  # by URL
+```
+
+The rule of the uploads of the social images is merged by entity-file-bundle: `social_image`, 10 MB at most, JPEG,
+PNG, GIF or WebP.
 
 ## Usage
 
-<!-- Minimal, concrete example. -->
+### Entities with a URL
+
+An entity with the attribute `#[UrlParameterObject]` gets one URL (`UrlParameter`) in each URL context it belongs to
+(a domain and a language). The URLs are generated only when the entity is saved, never when it is read.
+
+```php
+use Austral\EntityBundle\Entity\Entity;
+use Austral\SeoBundle\Attribute\UrlParameterObject;
+use Austral\SeoBundle\Entity\Interfaces\TreePageInterface;
+use Austral\SeoBundle\Entity\Interfaces\UrlParameterAwareInterface;
+use Austral\SeoBundle\Entity\Traits\UrlParameterTrait;
+
+#[UrlParameterObject(methodGenerateLastPath: 'getTitle', methodUrlName: 'getTitle')]
+class Page extends Entity implements UrlParameterAwareInterface, TreePageInterface
+{
+  use UrlParameterTrait;
+
+  // The URL of the page is "<path of the parent>/<last segment>"
+  public function getTreePageParent(?string $domainId = null): ?TreePageInterface
+  {
+    return $this->parent; // a Page of your entity
+  }
+}
+```
+
+| Option | Default | Effect |
+|--------|---------|--------|
+| `methodGenerateLastPath` | `__toString()` | Method giving the last segment of the path (slug) of a new URL |
+| `methodUrlName` | `__toString()` | Method giving the name of the URL |
+| `keyForObjectLink` | short name of the class | Key of the class in the internal links |
+| `route` | `austral_seo.routes.page` | Route of the pages of the entity |
+
+- **Path.** The path is `<path of the parent in the same context>/<last segment>` for a `TreePageInterface`
+  (`TreePageParentTrait` keeps a parent by domain), the last segment alone otherwise. The last segment is made unique
+  in its context with a suffix (`-2`, `-3`...): two URLs of a context never share a path.
+- **One URL by domain and by language.** At creation, the last segment is the same in every context; then each URL is
+  changed on its own (in the SEO form of its context): a change is not copied to the other domains or languages. A
+  translated entity has a URL in the languages of its translations.
+- **A path changes.** The URLs under it change too, in the same context, and, with `redirection.auto`, a 301
+  redirection is created in this context: `old → new`, the redirections `X → old` become `X → new`, an active
+  redirection whose source is the new path is disabled, never `A → A`.
+- **Copy.** The copy of an entity gets `<last segment>-copy` (then the suffix of uniqueness), unpublished.
+- **Deletion.** The URLs of the entity are deleted (404) and its automatic redirections are disabled.
+
+`UrlParameterTrait` gives `object.urlParameter` to the templates: an `IndexedUrl` (id, path, name, status, access,
+language, domain) read from the index of the URLs without SQL query, `null` when the object has no URL in the
+context. Nothing is created when it is read.
+
+```twig
+{% if page.urlParameter and page.urlParameter.published %}...{% endif %}
+```
+
+### Links: `austral_path` and `austral_url`
+
+```twig
+<a href="{{ austral_path(page) }}">{{ page.title }}</a>
+<a href="{{ austral_url(page, {page: 2}) }}">...</a>   {# absolute URL, extra parameters of the route #}
+```
+
+The target is an entity, a `UrlParameter` or an `IndexedUrl`; the third argument is a `UrlContext` (the current
+context by default). The route is never given: it is the route of the entity, or `austral_seo.routes.page` with the
+parameter `slug`, `austral_seo.routes.homepage` for an empty path. `_locale` is set to the language of the context
+when the route has it. The functions return `""` when the target has no URL in the context. The URL of another
+domain is absolute, with the host of its context; the shared router is never changed.
+
+In PHP, the same is done by `Austral\SeoBundle\Routing\UrlGenerator` (public alias `austral.seo.url_generator`):
+`path()`, `url()` and `generate()`. The internal links of content-block, email... are resolved by
+`Austral\Contracts\Link\LinkResolverInterface`, implemented by `LinkResolver` (class or `keyForObjectLink` of the
+entity, or `UrlParameter` with the id of a URL; a URL that is not published has no link).
+
+### Resolving a request
+
+`Austral\SeoBundle\Routing\UrlResolver` (public alias `austral.seo.url_resolver`) finds the URL of a path in a context
+(the current one by default): `resolve()` returns the `UrlParameter`, or else the active `Redirection` of this
+source, or `null`. The site (website-bundle or the application) resolves the path, then sets the URL on the request
+with `setRequestUrlParameter()` (attribute `UrlResolver::REQUEST_ATTRIBUTE`, `_austral_seo_url_parameter`): the SEO
+of the page and the protection read it there. It must be set before `kernel.controller` (see
+[Security and deployment](#security-and-deployment)).
+
+### SEO of the page: `<twig:Austral:SeoHead />`
+
+```twig
+<head>
+  <twig:Austral:SeoHead />
+  {# or for another URL: <twig:Austral:SeoHead urlParameter="{{ urlParameter }}" /> #}
+</head>
+```
+
+The component renders the `<title>`, the description, the robots, the canonical URL, the `hreflang` alternates and
+the Open Graph and Twitter tags of `Austral\SeoBundle\Seo\SeoMetadata` (public alias `austral.seo.metadata`):
+
+- title of the URL (its name otherwise) with the suffix of the context (of the homepage for an empty path);
+- robots: index and follow of the context and of the URL; `noindex` for a protected URL;
+- canonical: the canonical of the URL made absolute, or the URL of the page;
+- `hreflang`: the published and public URLs of the same object in the other languages of its domain, and `x-default`;
+- `og:locale` only when the language has the form `language_TERRITORY`.
+
+Each value can be replaced in PHP before the rendering (`setTitle()`, `setDescription()`, `setCanonical()`,
+`setImage()`). Override the template in `templates/bundles/AustralSeoBundle/components/seo-head/seo-head.html.twig`.
+
+### Sitemap and robots.txt
+
+| Route | Path | Content |
+|-------|------|---------|
+| `austral_seo_sitemap` | `/sitemap.xml` | The sitemap of the context of the host, or a sitemap index when the host serves several contexts or more than 50 000 URLs |
+| `austral_seo_sitemap_context` | `/sitemap-{context}-{page}.xml` | A page of the sitemap of a context (`default_fr`, `domain-<id>_en`...) |
+| `austral_seo_robots` | `/robots.txt` | The rules of `austral_seo.robots` and the line `Sitemap` |
+
+The sitemap lists the URLs published, indexed, in the sitemap and not protected (also by a parent), with their last
+change (`lastmod`) and their alternates in the other languages (`xhtml:link`). The XML is kept in the pool
+`austral_cache.render` of cache-bundle when the cache is enabled, and dropped when a URL is saved. The templates are
+overridden in `templates/bundles/AustralSeoBundle/sitemap/`.
+
+Outside of the environment `prod` of the site (`austral_http.env.current`), `/robots.txt` is `Disallow: /` for every
+robot.
+
+### Protection of the URLs
+
+A URL is `public` or `protected` (field "access" of its SEO form). A protected URL is opened by:
+
+- a user with the role `austral_seo.protection.role` (`ROLE_SEO_PROTECTED_ACCESS` by default) or `ROLE_ROOT`;
+- with password lists attached to the URL: a visitor who gives a valid password of one of these lists. Without list,
+  the URL is reserved to the users with the role.
+
+The URLs under a protected URL are protected by the lists of their nearest protected parent. A protected URL is
+`noindex`, out of the sitemap and of Elasticsearch, and sent with `Cache-Control: private`. In the admin, the access
+and the password lists of a URL are changed only by the users with the role `ROLE_SEO_PROTECTION` (or `ROLE_ROOT`);
+the other editors see them read only. See [docs/protection.md](docs/protection.md) for the password form, the session
+and the files.
+
+### URL contexts
+
+seo-bundle only knows URL contexts: `Austral\SeoBundle\Context\UrlContext`, a domain (`null` on a single domain) and a
+language. They are given by `Austral\SeoBundle\Context\UrlContextProviderInterface`: the current context, the contexts
+of the site and of an object, the allowed parent of an object, the host and the scheme of a context, its SEO settings
+(`UrlContextSettings`) and its label in the admin.
+
+The default provider, `SingleSiteUrlContextProvider`, serves a single domain: one context by language of
+`austral_seo.languages`, the settings of `austral_seo.defaults`, the host and scheme of the request.
+
+For several domains, install [austral/domain-bundle](https://github.com/austral-project/domain-bundle) 4: its bridge
+with seo-bundle replaces this provider by `DomainUrlContextProvider` (a context by site and language, the host of each
+domain, the settings of the domains). `austral_seo.languages` and `austral_seo.defaults` are still read: for a site
+whose domain has no language, and for a setting that no domain sets. See the section "URL contexts (seo-bundle)" of
+the README of domain-bundle.
+
+Another provider replaces the default one by overriding the alias of the interface:
+
+```yaml
+services:
+    Austral\SeoBundle\Context\UrlContextProviderInterface:
+        alias: App\Seo\MyUrlContextProvider
+```
+
+### Command
+
+```bash
+php bin/console austral:seo:generate                     # the URLs of every object, in every context
+php bin/console austral:seo:generate --context=default_fr  # in one context (key of the context)
+```
+
+Generates the URLs of every entity with `#[UrlParameterObject]` as when they are saved, by batches of 100 objects.
+
+### Administration (admin-bundle)
+
+When admin-bundle 4 is installed, the bridge `src/Bridge/Admin/` adds the module `seo` (navigation position 520) with:
+
+| Module | Path | Content |
+|--------|------|---------|
+| `seo/url` | `/austral-admin/seo/url` | The tree of the URLs, a section by context (a flat list when filtered); the form of a URL. No creation, copy or deletion: the URLs follow their objects |
+| `seo/redirection` | `/austral-admin/seo/redirection` | The redirections of a context, to a path of the site or to an absolute URL of `redirection.allowed_domains` |
+| `seo/password-list` | `/austral-admin/seo/password-list` | The password lists of the protected URLs (passwords saved hashed) |
+
+In the modules of the entities with a URL:
+
+- the form gets a fieldset by URL (SEO with the preview of the result of Google and the counter of characters,
+  search engines, social networks, protection), the status of the URLs and a button to open each published page;
+  the keys of the internal links are shown to the root users. A parent that is not allowed is an error of the form;
+- the list gets a column of the status of the URL by context (named "URL status" with a single context, the label of
+  the context otherwise), changed from the list when the user has the toggle right of the module of the URLs (read
+  only otherwise), a column "URL access" (padlock and context of each protected URL), always shown, and a filter on
+  the status of the URLs.
+
+The dashboard shows the number of published URLs and of the other ones. The application changes or disables the
+modules in `config/packages/austral_admin.yaml`:
+
+```yaml
+austral_admin:
+  modules:
+    seo:
+      children:
+        passwordList: { enabled: false }
+```
+
+### Elasticsearch (elastic-search-bundle)
+
+When elastic-search-bundle 4 is installed, an object with URLs is indexed once by URL (one document by domain and
+language) with the title, the description, the status and the path of the URL. Only the published and public URLs are
+indexed; the document of a URL that is deleted, unpublished or protected is deleted, also when only the URL changed.
+
+### Private files (entity-file-bundle)
+
+The voter `Bridge\EntityFile\FileAccessVoter` grants `AUSTRAL_FILE_ACCESS` on a private file from the URL of the
+object that shows it:
+
+- a private field of the entity itself: open only when its URL is protected and the visitor opens it, never because
+  its URL is public;
+- the owners given by `FileOwnerEvent` of entity-file-bundle (the page that carries a block of content-block-bundle,
+  for example): open to everyone when the URL is published and public, with the rules of the page when it is
+  protected; an owner without URL given as public (a library, a navigation) opens the file to everyone;
+- otherwise the voter abstains, and the voter by role of entity-file-bundle decides.
+
+A translation is judged with the URL of its master in its own language, never in another one. A file used by several
+owners is open as soon as one of them opens it. See [docs/protection.md](docs/protection.md#files).
+
+## Security and deployment
+
+- **Trusted hosts and proxies.** The absolute URLs of the sitemaps and the line `Sitemap` of robots.txt are built
+  with the host of the request, and the sitemaps are cached by host. Set `framework.trusted_hosts`: without it, a
+  client can fill the cache pool with invented hosts. Behind a proxy, also set `framework.trusted_proxies`, so that
+  the rate limiter by IP of the password form sees the IP of the client.
+
+  ```yaml
+  framework:
+      trusted_hosts: ['^www\.example\.com$']
+      trusted_proxies: '%env(TRUSTED_PROXIES)%'
+  ```
+
+- **Request attribute before `kernel.controller`.** The protection is checked on `kernel.controller` for the main
+  request whose URL is set in `UrlResolver::REQUEST_ATTRIBUTE` (`_austral_seo_url_parameter`). The site must set it
+  (`UrlResolver::setRequestUrlParameter()`) before this event, for example in a `kernel.request` listener after the
+  router. Set later, the page is not protected.
+- **Rate limiter by URL.** A token of `austral_seo_unlock_url` is consumed only when a password is refused, so that
+  valid passwords never lock a page. Its limit is read before the check: parallel requests can pass a few more
+  attempts than the limit on a URL. This overrun is bounded by `austral_seo_unlock`, the limiter by IP, consumed on
+  every attempt.
+- **Internal redirections.** The destination of a redirection is an internal path (with an optional query and
+  fragment, `/search?q=shoes`) or an absolute `http`/`https` URL whose host is in `redirection.allowed_domains`.
+  `\`, spaces, control characters, `//` at the start, `@` in the authority and other schemes are refused. An internal
+  destination is stored without its `/` around the path (`search?q=shoes`): the site that sends the redirection
+  (`UrlResolver::resolve()` returns the `Redirection`) builds the `Location` with a `/` before it, never with the
+  stored value alone.
+- **CSRF and session.** The password form needs a session and `framework.csrf_protection`: without the CSRF token
+  manager, every attempt is refused (400).
 
 ## Documentation
+
+- [Protection of the URLs](docs/protection.md)
 
 The full documentation is available at https://austral.dev.
 

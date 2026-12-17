@@ -1,0 +1,128 @@
+# Translations of seo-bundle (domain austral): modules, forms and lists of the bridge with admin-bundle, form of the
+# password of the protected URLs.
+pages:
+  names:
+    seo:
+      singular:                                 Seo
+      plural:                                   Seo
+    seoUrl:
+      singular:                                 Url
+      plural:                                   Urls
+    seoRedirection:
+      singular:                                 Redirection
+      plural:                                   Redirections
+    seoPasswordList:
+      singular:                                 Password list
+      plural:                                   Password lists
+
+actions:
+  goTo:                                         Go to the page
+
+button:
+  new:
+    password:                                   Add a password
+
+fieldset:
+  urlParametersConfiguration:                   Page settings
+  urlParametersConfigurationByDomain:           "Page settings: %domainName%"
+  dev:
+    config:                                     Developer configuration
+  generalInformation:                           General information
+  admin:                                        Administration
+
+groups:
+  seo:                                          Page SEO
+  robots:                                       Search engines
+  social_network:                               Sharing on social networks
+  protection:                                   Protection
+
+fields:
+  status:
+    entitled:                                   Status
+  statusGlobal:
+    entitled:                                   Global status
+  urlStatus:
+    entitled:                                   Url status
+  urlAccess:
+    entitled:                                   Url access
+  seoTitle:
+    entitled:                                   Browser title
+  seoDescription:
+    entitled:                                   Metadata description
+  googleVisualisation:
+    entitled:                                   Google result
+  pathLast:
+    entitled:                                   Page url
+  seoCanonical:
+    entitled:                                   Canonical url
+  isIndex:
+    entitled:                                   Index
+    information:                                Whether the page can be indexed by the search engines.
+  isFollow:
+    entitled:                                   Follow
+    information:                                Whether the search engines can follow the links of the page.
+  inSitemap:
+    entitled:                                   Sitemap
+    information:                                Whether the page is in the sitemap.
+  socialTitle:
+    entitled:                                   Sharing title
+  socialDescription:
+    entitled:                                   Sharing description
+  socialImage:
+    entitled:                                   Sharing image
+  access:
+    entitled:                                   Access
+    information:                                A protected page and its sub-pages only open with a password of one of the lists chosen, or to the logged users without list.
+  passwordLists:
+    entitled:                                   Password lists
+    information:                                A password of one of these lists opens the page.
+  urlSource:
+    entitled:                                   Source url
+  urlDestination:
+    entitled:                                   Destination url
+  statusCode:
+    entitled:                                   Status code
+  context:
+    entitled:                                   Domain and language
+  isActive:
+    entitled:                                   Enabled
+  isAutoGenerate:
+    entitled:                                   Auto generated?
+  internalLink:
+    entitled:                                   Internal link
+    generic:                                    Generic
+  namePasswordList:
+    entitled:                                   List name
+  passwords:
+    entitled:                                   Passwords
+  label:
+    entitled:                                   Label
+  password:
+    entitled:                                   Password
+    information:                                Leave empty to keep the current password.
+  expiresAt:
+    entitled:                                   Expires on
+  updated:
+    entitled:                                   Updated
+
+choices:
+  status:
+    unpublished:                                Disabled
+    draft:                                      Draft
+    published:                                  Published
+    'no':                                       'No'
+    'yes':                                      'Yes'
+  access:
+    public:                                     Public
+    protected:                                  Protected
+
+protection:
+  title:                                        Protected page
+  description:                                  This page is protected by a password.
+  fields:
+    password:                                   Password
+  actions:
+    unlock:                                     Open the page
+  errors:
+    password:                                   The password is not valid.
+    tooManyAttempts:                            Too many attempts, please try again in a few minutes.

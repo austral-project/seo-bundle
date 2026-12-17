@@ -1,0 +1,30 @@
+# Services of the bridge with elastic-search-bundle, loaded only when AustralElasticSearchBundle is enabled
+# (AustralSeoExtension).
+services:
+
+  # A document by URL of the objects, the protected URLs excluded
+  Austral\SeoBundle\Bridge\ElasticSearch\ElasticSearchListener:
+    arguments:
+      $urlParameterEntityManager: '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'
+      $urlIndex:                  '@Austral\SeoBundle\Index\UrlIndex'
+      $urlGenerator:              '@Austral\SeoBundle\Routing\UrlGenerator'
+      $urlObjectRegistry:         '@Austral\SeoBundle\Mapping\UrlObjectRegistry'
+    tags:
+      - { name: kernel.event_listener, event: 'austral.elastic_search.select.objects', method: objects }
+
+  # The documents of the URLs follow the changes of the URLs alone (status, access, password lists, path, deletion);
+  # onFlush and postFlush after the ones of Austral\SeoBundle\Listener\DoctrineListener (priority 0), which generates
+  # the URLs of the flush
+  Austral\SeoBundle\Bridge\ElasticSearch\ElasticSearchUrlListener:
+    arguments:
+      $elasticSearch:              '@austral.elastic_search'
+      $elasticSearchConfiguration: '@austral.elastic_search.config'
+      $elasticSearchListener:      '@Austral\SeoBundle\Bridge\ElasticSearch\ElasticSearchListener'
+      $urlParameterEntityManager:  '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'
+      $urlIndex:                   '@Austral\SeoBundle\Index\UrlIndex'
+      $mapping:                    '@austral.entity.mapping'
+      $logger:                     '@?logger'
+    tags:
+      - { name: doctrine.event_listener, event: onFlush, priority: -10 }
+      - { name: doctrine.event_listener, event: postFlush, priority: -10 }
+      - { name: kernel.reset, method: reset }

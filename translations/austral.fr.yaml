@@ -1,0 +1,128 @@
+# Traductions de seo-bundle (domaine austral) : modules, formulaires et listes du bridge avec admin-bundle, formulaire
+# du mot de passe des URL protégées.
+pages:
+  names:
+    seo:
+      singular:                                 Seo
+      plural:                                   Seo
+    seoUrl:
+      singular:                                 Url
+      plural:                                   Urls
+    seoRedirection:
+      singular:                                 Redirection
+      plural:                                   Redirections
+    seoPasswordList:
+      singular:                                 Liste de mots de passe
+      plural:                                   Listes de mots de passe
+
+actions:
+  goTo:                                         Allez sur la page
+
+button:
+  new:
+    password:                                   Ajouter un mot de passe
+
+fieldset:
+  urlParametersConfiguration:                   Paramètres de la page
+  urlParametersConfigurationByDomain:           "Paramètres de la page : %domainName%"
+  dev:
+    config:                                     Configuration développeur
+  generalInformation:                           Informations générales
+  admin:                                        Administration
+
+groups:
+  seo:                                          SEO de la page
+  robots:                                       Moteurs de recherche
+  social_network:                               Partage sur les réseaux sociaux
+  protection:                                   Protection
+
+fields:
+  status:
+    entitled:                                   Statut
+  statusGlobal:
+    entitled:                                   Status global
+  urlStatus:
+    entitled:                                   Statut de l'url
+  urlAccess:
+    entitled:                                   Accès de l'url
+  seoTitle:
+    entitled:                                   Titre du navigateur
+  seoDescription:
+    entitled:                                   Description metadata
+  googleVisualisation:
+    entitled:                                   Résultat Google
+  pathLast:
+    entitled:                                   url de la page
+  seoCanonical:
+    entitled:                                   Url canonical
+  isIndex:
+    entitled:                                   Index
+    information:                                Permet d’indiquer si une page peut être indexée par les moteurs de recherche.
+  isFollow:
+    entitled:                                   Follow
+    information:                                Permet d’indiquer si les moteurs de recherche peuvent suivre les liens présents dans la page
+  inSitemap:
+    entitled:                                   Sitemap
+    information:                                Permet d’indiquer si une page peut être indexée par les moteurs de recherche.
+  socialTitle:
+    entitled:                                   Titre du partage
+  socialDescription:
+    entitled:                                   Description du partage
+  socialImage:
+    entitled:                                   Image du partage
+  access:
+    entitled:                                   Accès
+    information:                                Une page protégée et ses sous-pages ne s'ouvrent qu'avec un mot de passe d'une des listes choisies, ou aux utilisateurs connectés sans liste.
+  passwordLists:
+    entitled:                                   Listes de mots de passe
+    information:                                Un mot de passe d'une de ces listes ouvre la page.
+  urlSource:
+    entitled:                                   Url source
+  urlDestination:
+    entitled:                                   Url de destination
+  statusCode:
+    entitled:                                   Statut code
+  context:
+    entitled:                                   Domaine et langue
+  isActive:
+    entitled:                                   Activée
+  isAutoGenerate:
+    entitled:                                   Est auto generé ?
+  internalLink:
+    entitled:                                   Lien interne
+    generic:                                    Générique
+  namePasswordList:
+    entitled:                                   Nom de la liste
+  passwords:
+    entitled:                                   Mots de passe
+  label:
+    entitled:                                   Libellé
+  password:
+    entitled:                                   Mot de passe
+    information:                                Laisser vide pour garder le mot de passe actuel.
+  expiresAt:
+    entitled:                                   Expire le
+  updated:
+    entitled:                                   Mise à jour
+
+choices:
+  status:
+    unpublished:                                Désactivé
+    draft:                                      Brouillon
+    published:                                  Publié
+    'no':                                       Non
+    'yes':                                      Oui
+  access:
+    public:                                     Publique
+    protected:                                  Protégée
+
+protection:
+  title:                                        Page protégée
+  description:                                  Cette page est protégée par un mot de passe.
+  fields:
+    password:                                   Mot de passe
+  actions:
+    unlock:                                     Accéder à la page
+  errors:
+    password:                                   Le mot de passe n'est pas valide.
+    tooManyAttempts:                            Trop de tentatives, veuillez réessayer dans quelques minutes.

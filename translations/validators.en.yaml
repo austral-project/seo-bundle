@@ -1,0 +1,6 @@
+austral_seo:
+  allowed_domain:
+    not_allowed:                                'The domain "{{ domain }}" is not allowed for the redirection.'
+    invalid:                                    'The destination is neither a path of the site nor a valid http or https URL.'
+  tree_page:
+    parent_not_allowed:                         'An element of every domain only belongs to a page of every domain.'

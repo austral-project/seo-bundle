@@ -1,0 +1,17 @@
+dashboard:
+  tiles:
+    urls:
+      published:
+        entitled: >-
+                  {count, plural,
+                      =0    { Url published }
+                      one   { Url published }
+                      other { Urls published }
+                  }
+      draft:
+        entitled: >-
+                  {count, plural,
+                      =0    { Url draft }
+                      one   { Url draft }
+                      other { Urls draft }
+                  }

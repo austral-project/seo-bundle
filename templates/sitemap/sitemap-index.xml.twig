@@ -1,0 +1,18 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # The sitemap index (SitemapController): sitemaps (absolute URLs). Every value is escaped.
+ # Override it in templates/bundles/AustralSeoBundle/sitemap/sitemap-index.xml.twig.
+ #}
+{%- autoescape 'html' -%}
+<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+{%- for sitemap in sitemaps %}
+  <sitemap>
+    <loc>{{ sitemap }}</loc>
+  </sitemap>
+{%- endfor %}
+</sitemapindex>
+{% endautoescape -%}

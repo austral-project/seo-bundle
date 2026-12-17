@@ -1,0 +1,75 @@
+# Services of the bridge with admin-bundle, loaded only when AustralAdminBundle is enabled (AustralSeoExtension); the
+# modules are in src/Bridge/Admin/austral_admin.yaml.
+services:
+
+  ##### Fields of a URL (module of the URLs, SEO of the forms of the objects)
+  Austral\SeoBundle\Bridge\Admin\UrlParameterFields:
+    arguments:
+      $seoConfiguration:   '@Austral\SeoBundle\Configuration\SeoConfiguration'
+      $urlContextProvider:   '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $authorizationChecker: '@security.authorization_checker'
+      $passwordListClass:    '%austral.entity.password_list.class%'
+
+  Austral\SeoBundle\Bridge\Admin\UrlTree:
+    arguments:
+      $urlParameterEntityManager: '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'
+    tags:
+      - { name: kernel.reset, method: reset }
+
+  ##### Admin classes of the modules
+  Austral\SeoBundle\Bridge\Admin\UrlParameterAdmin:
+    arguments:
+      $urlContextProvider: '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $urlTree:            '@Austral\SeoBundle\Bridge\Admin\UrlTree'
+      $urlParameterFields: '@Austral\SeoBundle\Bridge\Admin\UrlParameterFields'
+    tags:
+      - { name: austral.admin }
+
+  Austral\SeoBundle\Bridge\Admin\RedirectionAdmin:
+    arguments:
+      $authorizationChecker: '@security.authorization_checker'
+      $urlContextProvider:   '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+    tags:
+      - { name: austral.admin }
+
+  Austral\SeoBundle\Bridge\Admin\PasswordListAdmin:
+    arguments:
+      $passwordClass: '%austral.entity.password.class%'
+    tags:
+      - { name: austral.admin }
+
+  ##### Listeners: SEO of the forms of the objects with a URL, column and filter of their lists, dashboard
+  Austral\SeoBundle\Bridge\Admin\Listener\FormListener:
+    arguments:
+      $urlParameterGenerator: '@Austral\SeoBundle\Generator\UrlParameterGenerator'
+      $urlObjectRegistry:     '@Austral\SeoBundle\Mapping\UrlObjectRegistry'
+      $urlParameterFields:    '@Austral\SeoBundle\Bridge\Admin\UrlParameterFields'
+      $urlGenerator:          '@Austral\SeoBundle\Routing\UrlGenerator'
+      $urlContextProvider:    '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $entityManager:         '@doctrine.orm.entity_manager'
+      $authorizationChecker:  '@security.authorization_checker'
+      $urlParameterClass:     '%austral.entity.url_parameter.class%'
+    tags:
+      - { name: kernel.event_listener, event: austral.admin.form.configure, method: formConfigure }
+      - { name: kernel.event_listener, event: austral.admin.form.save_before, method: formSaveBefore }
+
+  Austral\SeoBundle\Bridge\Admin\Listener\ListListener:
+    arguments:
+      $urlObjectRegistry:         '@Austral\SeoBundle\Mapping\UrlObjectRegistry'
+      $urlIndex:                  '@Austral\SeoBundle\Index\UrlIndex'
+      $urlContextProvider:        '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $urlParameterEntityManager: '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'
+      $urlParameterFields:        '@Austral\SeoBundle\Bridge\Admin\UrlParameterFields'
+      $moduleFactory:             '@austral.admin.module_factory'
+      $moduleRegistry:            '@austral.admin.module_registry'
+      $adminUrls:                 '@austral.admin.url_generator'
+      $urlParameterClass:         '%austral.entity.url_parameter.class%'
+    tags:
+      - { name: kernel.event_listener, event: austral.admin.list.configure, method: listConfigure }
+      - { name: kernel.event_listener, event: austral.admin.filter.configure, method: filterConfigure }
+
+  Austral\SeoBundle\Bridge\Admin\Listener\DashboardListener:
+    arguments:
+      $urlParameterEntityManager: '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'
+    tags:
+      - { name: kernel.event_listener, event: austral.admin.dashboard, method: dashboard }

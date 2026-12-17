@@ -1,0 +1,24 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # A sitemap (SitemapController): urls (loc, lastmod, alternates: hreflang and href). Every value is escaped.
+ # Override it in templates/bundles/AustralSeoBundle/sitemap/sitemap.xml.twig.
+ #}
+{%- autoescape 'html' -%}
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+{%- for url in urls %}
+  <url>
+    <loc>{{ url.loc }}</loc>
+    {%- if url.lastmod is not null %}
+    <lastmod>{{ url.lastmod }}</lastmod>
+    {%- endif %}
+    {%- for alternate in url.alternates %}
+    <xhtml:link rel="alternate" hreflang="{{ alternate.hreflang }}" href="{{ alternate.href }}"/>
+    {%- endfor %}
+  </url>
+{%- endfor %}
+</urlset>
+{% endautoescape -%}
