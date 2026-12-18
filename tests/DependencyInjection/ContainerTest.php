@@ -43,6 +43,7 @@ use Austral\SeoBundle\Bridge\EntityFile\FileAccessVoter;
 use Austral\SeoBundle\Command\GenerateCommand;
 use Austral\SeoBundle\Configuration\SeoConfiguration;
 use Austral\SeoBundle\Context\SingleSiteUrlContextProvider;
+use Austral\SeoBundle\Context\UrlContext;
 use Austral\SeoBundle\Context\UrlContextProviderInterface;
 use Austral\SeoBundle\Controller\ProtectionController;
 use Austral\SeoBundle\Controller\RobotsController;
@@ -59,6 +60,9 @@ use Austral\SeoBundle\Generator\PathAllocator;
 use Austral\SeoBundle\Generator\RedirectionGenerator;
 use Austral\SeoBundle\Generator\UrlParameterGenerator;
 use Austral\SeoBundle\Index\UrlIndex;
+use Austral\SeoBundle\JsonLd\JsonLdCollector;
+use Austral\SeoBundle\JsonLd\JsonLdProviderInterface;
+use Austral\SeoBundle\JsonLd\Provider\OrganizationJsonLdProvider;
 use Austral\SeoBundle\Listener\DoctrineListener;
 use Austral\SeoBundle\Listener\EntityManagerListener;
 use Austral\SeoBundle\Listener\EntityMappingListener;
@@ -70,11 +74,15 @@ use Austral\SeoBundle\Routing\LinkResolver;
 use Austral\SeoBundle\Routing\UrlGenerator;
 use Austral\SeoBundle\Routing\UrlResolver;
 use Austral\SeoBundle\Seo\SeoMetadata;
+use Austral\SeoBundle\Seo\SocialProfileProviderInterface;
+use Austral\SeoBundle\Seo\SocialProfiles;
 use Austral\SeoBundle\Sitemap\SitemapBuilder;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Password;
 use Austral\SeoBundle\Tests\Fixtures\Entity\PasswordList;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Redirection;
 use Austral\SeoBundle\Tests\Fixtures\Entity\UrlParameter;
+use Austral\SeoBundle\Tests\Fixtures\TestJsonLdProvider;
+use Austral\SeoBundle\Tests\Fixtures\TestSocialProfileProvider;
 use Austral\SeoBundle\Twig\Components\SeoHead\SeoHead;
 use Austral\SeoBundle\Twig\SeoExtension;
 use Austral\SeoBundle\Validator\AllowedDomainValidator;
@@ -88,7 +96,10 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\DependencyInjection\FrameworkExtension;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
+use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -483,10 +494,105 @@ final class ContainerTest extends TestCase
   {
     $container = self::loadExtension();
 
-    foreach ([UrlIndex::class, RedirectionGenerator::class, PathAllocator::class, UrlParameterGenerator::class, DoctrineListener::class, SeoMetadata::class, ProtectionChecker::class] as $id)
+    foreach ([UrlIndex::class, RedirectionGenerator::class, PathAllocator::class, UrlParameterGenerator::class, DoctrineListener::class, SeoMetadata::class, ProtectionChecker::class, JsonLdCollector::class] as $id)
     {
       self::assertSame([['method' => 'reset']], $container->getDefinition($id)->getTag('kernel.reset'), $id);
     }
+  }
+
+  /**
+   * The JSON-LD providers are tagged (OrganizationJsonLdProvider at -100) and given by priority to the collector;
+   * SeoMetadata gets the social profiles and the collector.
+   */
+  public function testTheJsonLdProvidersAreGivenToTheCollector(): void
+  {
+    $container = self::loadExtension();
+
+    self::assertSame([['priority' => -100]], $container->getDefinition(OrganizationJsonLdProvider::class)->getTag(JsonLdProviderInterface::TAG));
+    self::assertSame('austral_seo.json_ld_provider', JsonLdProviderInterface::TAG);
+    $providers = $container->getDefinition(JsonLdCollector::class)->getArgument('$providers');
+    self::assertInstanceOf(TaggedIteratorArgument::class, $providers);
+    self::assertSame(JsonLdProviderInterface::TAG, $providers->getTag());
+    self::assertEquals(new Reference(SocialProfiles::class), $container->getDefinition(OrganizationJsonLdProvider::class)->getArgument('$socialProfiles'));
+    self::assertEquals(new Reference(SocialProfiles::class), $container->getDefinition(SeoMetadata::class)->getArgument('$socialProfiles'));
+    self::assertEquals(new Reference(JsonLdCollector::class), $container->getDefinition(SeoMetadata::class)->getArgument('$jsonLdCollector'));
+  }
+
+  /**
+   * A service of the application implementing JsonLdProviderInterface is tagged by autoconfiguration; with the
+   * priority 0, it comes before the Organization of the bundle (-100).
+   */
+  public function testTheJsonLdProvidersOfTheApplicationAreAutoconfigured(): void
+  {
+    $container = self::loadExtension();
+    $instanceof = $container->getAutoconfiguredInstanceof();
+    self::assertArrayHasKey(JsonLdProviderInterface::class, $instanceof);
+    self::assertSame([JsonLdProviderInterface::TAG => [[]]], $instanceof[JsonLdProviderInterface::class]->getTags());
+
+    $container->setDefinition('test.json_ld_provider', new Definition(TestJsonLdProvider::class)->setAutoconfigured(true));
+    $container->getDefinition(JsonLdCollector::class)->setPublic(true);
+    $this->compile($container);
+
+    $classes = [];
+    $providers = self::property($container->get(JsonLdCollector::class), 'providers');
+    self::assertIsIterable($providers);
+    foreach ($providers as $provider)
+    {
+      self::assertIsObject($provider);
+      $classes[] = $provider::class;
+    }
+    self::assertSame([TestJsonLdProvider::class, OrganizationJsonLdProvider::class], $classes);
+  }
+
+  /**
+   * The provider of the social profiles is optional and lazy (a closure of the service, created when the profiles are
+   * read): none in seo-bundle (the container gives null in place of the closure, no error), the one of the alias of the interface when a bundle
+   * or the application gives it.
+   */
+  public function testTheProviderOfTheSocialProfilesIsOptional(): void
+  {
+    $argument = self::loadExtension()->getDefinition(SocialProfiles::class)->getArgument('$socialProfileProvider');
+    self::assertInstanceOf(ServiceClosureArgument::class, $argument);
+    $reference = $argument->getValues()[0] ?? null;
+    self::assertInstanceOf(Reference::class, $reference);
+    self::assertSame(SocialProfileProviderInterface::class, (string) $reference);
+    self::assertSame(ContainerInterface::IGNORE_ON_INVALID_REFERENCE, $reference->getInvalidBehavior());
+
+    $without = $this->compiledContainer()->get(SocialProfiles::class);
+    self::assertInstanceOf(SocialProfiles::class, $without);
+    // The service is absent: the compiled container gives null in place of the closure
+    self::assertNull(self::property($without, 'socialProfileProvider'), 'Without provider: null.');
+    self::assertSame([], $without->urls(new UrlContext(null, 'en')));
+
+    $container = self::loadExtension();
+    $container->setDefinition('test.social_profile_provider', new Definition(TestSocialProfileProvider::class, [['https://x.com/austral'], 'Austral']));
+    $container->setAlias(SocialProfileProviderInterface::class, 'test.social_profile_provider');
+    $container->getDefinition(SocialProfiles::class)->setPublic(true);
+    $this->compile($container);
+    $with = $container->get(SocialProfiles::class);
+    self::assertInstanceOf(SocialProfiles::class, $with);
+    $closure = self::property($with, 'socialProfileProvider');
+    self::assertInstanceOf(\Closure::class, $closure);
+    self::assertInstanceOf(TestSocialProfileProvider::class, $closure());
+    self::assertSame('@austral', $with->twitterAccount(new UrlContext(null, 'en')));
+  }
+
+  /**
+   * The errors of the JSON-LD are logged in the channel austral_seo, when the application has a logger.
+   */
+  public function testTheJsonLdLogsInTheChannelOfTheBundle(): void
+  {
+    $container = self::loadExtension();
+
+    foreach ([JsonLdCollector::class, SeoMetadata::class] as $id)
+    {
+      self::assertSame([['channel' => 'austral_seo']], $container->getDefinition($id)->getTag('monolog.logger'), $id);
+      $logger = $container->getDefinition($id)->getArgument('$logger');
+      self::assertInstanceOf(Reference::class, $logger);
+      self::assertSame('logger', (string) $logger);
+      self::assertSame(ContainerInterface::IGNORE_ON_INVALID_REFERENCE, $logger->getInvalidBehavior());
+    }
+    self::assertNull(self::property($this->compiledContainer()->get(JsonLdCollector::class), 'logger'), 'Without logger.');
   }
 
   public function testTheTwigComponentAndTheTwigExtension(): void
@@ -602,6 +708,9 @@ final class ContainerTest extends TestCase
       UrlResolver::class,
       UrlGenerator::class,
       LinkResolver::class,
+      SocialProfiles::class,
+      JsonLdCollector::class,
+      OrganizationJsonLdProvider::class,
       SeoMetadata::class,
       SeoHead::class,
       SeoExtension::class,

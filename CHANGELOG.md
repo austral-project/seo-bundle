@@ -31,6 +31,13 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 - Automatic redirections (`Generator\RedirectionGenerator`): `old → new`, `X → old` becomes `X → new` (no chain), an
   active redirection whose source is the new path is disabled, never `A → A`; the automatic redirections of a deleted
   URL are disabled. Redirections always belong to a context; status codes 301 (default), 302 and 410.
+- Change of domain of an object: `Listener\DoctrineListener` tells `UrlParameterGenerator::generate(object,
+  ?UrlContext $only = null, bool $domainChanged = false)` when the changeset of the object (of its master for a
+  translation) has `domainId` or `domainIds` (`DoctrineListener::DOMAIN_FIELDS`). The URLs of the contexts that the
+  object no longer has are then deleted: no redirection between the sites, the automatic redirections to them
+  disabled, their path released; a URL prepared for such a context is not saved. Never on a save without change of
+  domain, nor by `austral:seo:generate`, nor for one context; an object without any context (a disabled site, an
+  unknown domain) keeps all its URLs.
 - Compact index of the URLs by context (`Index\UrlIndex`, `Index\IndexedUrl`): loaded at its first use in a request,
   kept in the pool `austral_cache.render` of cache-bundle when the cache is enabled, invalidated when a URL or a
   password list is saved, reset between two requests (`kernel.reset`).
@@ -92,6 +99,19 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
   (default `austral_website_page`), `routes.homepage` (default `austral_website_homepage`), `protection.role`,
   `protection.session_ttl`, `robots.rules`, `robots.ai_profile`.
 - Translations of the validator messages (domain `validators`, English and French).
+- Social profiles of the site: `Seo\SocialProfileProviderInterface` (`getSocialProfileUrls()`, `getOrganizationName()`;
+  optional, implemented by website-bundle or by the application with an alias of the interface, read lazily through
+  `!service_closure`) and `Seo\SocialProfiles` (valid `http(s)` URLs without duplicates, `@account` of the X profile,
+  name of the organization or else the title suffix of the context). `SeoMetadata` writes `twitter:site`.
+- JSON-LD extension point (`JsonLd\`): `JsonLdProviderInterface` (tag `austral_seo.json_ld_provider` with priority,
+  autoconfigured), `JsonLdContext` (URL context, URL, homepage, canonical URL, URL of the homepage, object of the page
+  loaded on first use), `JsonLdCollector` (one `@graph` by page, the node of the highest priority kept for a same
+  `@id`, the nodes of a provider that throws ignored and logged, encoding safe in a `<script>`).
+  `SeoMetadata::getJsonLdContext()` and `getJsonLd()`; `<twig:Austral:SeoHead />` renders the script with the CSP
+  nonce.
+- `JsonLd\Provider\OrganizationJsonLdProvider` (priority -100): the `Organization` (name, URL, `sameAs`) and the
+  `WebSite` of the site on the homepage.
+- Monolog channel `austral_seo` (errors of the JSON-LD).
 - Tests of the bundle.
 
 ### Changed

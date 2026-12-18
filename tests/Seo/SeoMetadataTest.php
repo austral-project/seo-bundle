@@ -17,14 +17,18 @@ use Austral\Contracts\Enum\PublicationStatus;
 use Austral\SeoBundle\Context\UrlContext;
 use Austral\SeoBundle\Context\UrlContextSettings;
 use Austral\SeoBundle\Enum\UrlAccess;
+use Austral\SeoBundle\JsonLd\JsonLdCollector;
+use Austral\SeoBundle\JsonLd\Provider\OrganizationJsonLdProvider;
 use Austral\SeoBundle\Routing\UrlGenerator;
 use Austral\SeoBundle\Routing\UrlResolver;
 use Austral\SeoBundle\Seo\SeoMetadata;
+use Austral\SeoBundle\Seo\SocialProfiles;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
 use Austral\SeoBundle\Tests\Fixtures\Entity\UrlParameter;
 use Austral\SeoBundle\Tests\Fixtures\MultiDomainUrlContextProvider;
 use Austral\SeoBundle\Tests\Fixtures\SeoKit;
 use Austral\SeoBundle\Tests\Fixtures\TestRouter;
+use Austral\SeoBundle\Tests\Fixtures\TestSocialProfileProvider;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -32,7 +36,8 @@ use Symfony\Component\Routing\RequestContext;
 
 /**
  * The SEO of the page: title with the suffix of its context, description, absolute canonical, robots (context, URL,
- * protection), Open Graph and Twitter, hreflang with x-default.
+ * protection), Open Graph and Twitter (twitter:site of the social profiles), hreflang with x-default, the JSON-LD of the
+ * page.
  */
 #[CoversClass(SeoMetadata::class)]
 final class SeoMetadataTest extends TestCase
@@ -325,6 +330,121 @@ final class SeoMetadataTest extends TestCase
   }
 
   /**
+   * twitter:site: the X (Twitter) profile of the site of the page, on every page.
+   */
+  public function testTheTwitterSiteIsTheXProfileOfTheSite(): void
+  {
+    $kit = new SeoKit();
+    $page = $this->saved($kit, 'About')->setSeoTitle('Who we are');
+    $socialProfileProvider = new TestSocialProfileProvider(['https://www.facebook.com/austral', 'https://x.com/austral']);
+    $metadata = $this->metadata($kit, new SocialProfiles($kit->contextProvider, $socialProfileProvider->closure()));
+
+    self::assertSame(['twitter:card' => 'summary', 'twitter:site' => '@austral'], $metadata->getTwitter(), 'Without URL: the current context.');
+
+    $metadata->setUrlParameter($page);
+    self::assertSame([
+      'twitter:card' => 'summary',
+      'twitter:site' => '@austral',
+      'twitter:title' => 'Who we are',
+    ], $metadata->getTwitter());
+    $context = $socialProfileProvider->contexts[\count($socialProfileProvider->contexts) - 1] ?? null;
+    self::assertNotNull($context);
+    self::assertTrue($context->equals($page->getContext()), 'The context of the URL of the page.');
+  }
+
+  /**
+   * No X profile, or no provider of social profiles: no twitter:site.
+   */
+  public function testNoTwitterSiteWithoutXProfile(): void
+  {
+    $kit = new SeoKit();
+
+    $withoutX = $this->metadata($kit, new SocialProfiles($kit->contextProvider, new TestSocialProfileProvider(['https://www.facebook.com/austral'])->closure()));
+    self::assertSame(['twitter:card' => 'summary'], $withoutX->getTwitter());
+
+    $withoutProvider = $this->metadata($kit, new SocialProfiles($kit->contextProvider));
+    self::assertSame(['twitter:card' => 'summary'], $withoutProvider->getTwitter());
+  }
+
+  /**
+   * The page given to the JSON-LD providers: its context, its URL and its indexed URL, the homepage, the canonical
+   * URL, the URL of the homepage and its object (loaded on first use).
+   */
+  public function testTheJsonLdContextOfThePage(): void
+  {
+    $kit = new SeoKit();
+    $home = $this->saved($kit, 'Home', '');
+    $about = $this->saved($kit, 'About');
+    $metadata = $this->metadata($kit);
+
+    $metadata->setUrlParameter($home);
+    $context = $metadata->getJsonLdContext();
+    self::assertTrue($context->urlContext->equals($home->getContext()));
+    self::assertSame($home, $context->urlParameter);
+    self::assertSame($home->getId(), $context->indexedUrl?->getId());
+    self::assertTrue($context->isHomepage);
+    self::assertSame('https://www.site.test/', $context->url);
+    self::assertSame('https://www.site.test/', $context->homepageUrl);
+    $object = $context->getObject();
+    self::assertInstanceOf(Page::class, $object);
+    self::assertSame('Home', $object->getName());
+
+    $metadata->setUrlParameter($about);
+    $context = $metadata->getJsonLdContext();
+    self::assertFalse($context->isHomepage);
+    self::assertSame('https://www.site.test/about', $context->url);
+    self::assertSame('https://www.site.test/', $context->homepageUrl);
+    $object = $context->getObject();
+    self::assertInstanceOf(Page::class, $object);
+    self::assertSame('About', $object->getName());
+  }
+
+  public function testTheJsonLdContextWithoutUrl(): void
+  {
+    $kit = new SeoKit();
+    $context = $this->metadata($kit)->getJsonLdContext();
+
+    self::assertTrue($context->urlContext->equals($kit->contextProvider->getCurrentContext()));
+    self::assertNull($context->urlParameter);
+    self::assertNull($context->indexedUrl);
+    self::assertFalse($context->isHomepage);
+    self::assertNull($context->url);
+    self::assertSame('https://www.site.test/', $context->homepageUrl);
+    self::assertNull($context->getObject());
+  }
+
+  /**
+   * The JSON-LD of the homepage: the Organization and the WebSite of the site; nothing on the other pages, nothing
+   * without the collector.
+   */
+  public function testTheJsonLdOfThePage(): void
+  {
+    $kit = new SeoKit();
+    $home = $this->saved($kit, 'Home', '');
+    $about = $this->saved($kit, 'About');
+    $socialProfiles = new SocialProfiles($kit->contextProvider, new TestSocialProfileProvider(['https://x.com/austral'], 'Austral')->closure());
+    $metadata = $this->metadata($kit, $socialProfiles, new JsonLdCollector([new OrganizationJsonLdProvider($socialProfiles)]));
+
+    $metadata->setUrlParameter($home);
+    $json = $metadata->getJsonLd();
+    self::assertNotNull($json);
+    self::assertSame([
+      '@context' => 'https://schema.org',
+      '@graph' => [
+        ['@type' => 'Organization', '@id' => 'https://www.site.test/#organization', 'name' => 'Austral', 'url' => 'https://www.site.test/', 'sameAs' => ['https://x.com/austral']],
+        ['@type' => 'WebSite', '@id' => 'https://www.site.test/#website', 'url' => 'https://www.site.test/', 'name' => 'Austral', 'inLanguage' => 'en', 'publisher' => ['@id' => 'https://www.site.test/#organization']],
+      ],
+    ], json_decode($json, true, 512, \JSON_THROW_ON_ERROR));
+
+    $metadata->setUrlParameter($about);
+    self::assertNull($metadata->getJsonLd());
+
+    $withoutCollector = $this->metadata($kit, $socialProfiles);
+    $withoutCollector->setUrlParameter($home);
+    self::assertNull($withoutCollector->getJsonLd());
+  }
+
+  /**
    * kernel.reset: the URL and the values given by the page are forgotten.
    */
   public function testResetForgetsThePage(): void
@@ -362,17 +482,17 @@ final class SeoMetadataTest extends TestCase
   }
 
   /**
-   * The SEO of a request on https://www.site.test.
+   * The SEO of a request on https://www.site.test, with the social profiles and the JSON-LD given.
    *
    * @return SeoMetadata<object>
    */
-  private function metadata(SeoKit $kit): SeoMetadata
+  private function metadata(SeoKit $kit, ?SocialProfiles $socialProfiles = null, ?JsonLdCollector $jsonLdCollector = null): SeoMetadata
   {
     $request = Request::create('https://www.site.test/page');
     $kit->requestStack->push($request);
     $router = TestRouter::create(new RequestContext()->fromRequest($request));
     $urlGenerator = new UrlGenerator($router, $kit->requestStack, $kit->index, $kit->contextProvider, $kit->registry, $kit->configuration);
 
-    return new SeoMetadata($kit->requestStack, new UrlResolver($kit->urlParameters, $kit->redirections, $kit->contextProvider, $kit->registry, $kit->doctrine), $kit->index, $urlGenerator, $kit->contextProvider);
+    return new SeoMetadata($kit->requestStack, new UrlResolver($kit->urlParameters, $kit->redirections, $kit->contextProvider, $kit->registry, $kit->doctrine), $kit->index, $urlGenerator, $kit->contextProvider, null, $socialProfiles, $jsonLdCollector);
   }
 }

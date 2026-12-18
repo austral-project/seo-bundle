@@ -19,8 +19,11 @@ use Austral\SeoBundle\Context\UrlContextProviderInterface;
 use Austral\SeoBundle\Entity\Interfaces\UrlParameterInterface;
 use Austral\SeoBundle\Index\IndexedUrl;
 use Austral\SeoBundle\Index\UrlIndex;
+use Austral\SeoBundle\JsonLd\JsonLdCollector;
+use Austral\SeoBundle\JsonLd\JsonLdContext;
 use Austral\SeoBundle\Routing\UrlGenerator;
 use Austral\SeoBundle\Routing\UrlResolver;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Service\ResetInterface;
@@ -33,8 +36,10 @@ use Symfony\Contracts\Service\ResetInterface;
  * - the title (title of the URL or its name) with the suffix of the context (of the homepage for an empty path);
  * - the description, the absolute canonical URL;
  * - the robots: index and follow of the context × of the URL, noindex for a protected URL;
- * - Open Graph and Twitter;
- * - hreflang: the published and public URLs of the same object in the other languages of its domain, and x-default.
+ * - Open Graph and Twitter, twitter:site being the X (Twitter) profile of the site (SocialProfiles);
+ * - hreflang: the published and public URLs of the same object in the other languages of its domain, and x-default;
+ * - the JSON-LD of the page (JsonLdCollector: the nodes of the JSON-LD providers, the Organization and the WebSite of
+ *   the site on the homepage).
  * Each value can be replaced by the application (setters). Rendered by the component Austral:SeoHead.
  *
  * @template T of object
@@ -62,6 +67,9 @@ class SeoMetadata implements ResetInterface
    * @param UrlGenerator<T>             $urlGenerator
    * @param UrlContextProviderInterface $urlContextProvider
    * @param FileLinkGenerator<T>|null   $fileLinkGenerator  URL of the social image
+   * @param SocialProfiles|null         $socialProfiles     Social profiles of the site (twitter:site)
+   * @param JsonLdCollector|null        $jsonLdCollector    JSON-LD of the page
+   * @param LoggerInterface|null        $logger             Logs an object of the page that cannot be loaded
    */
   public function __construct(
     private readonly RequestStack $requestStack,
@@ -70,6 +78,9 @@ class SeoMetadata implements ResetInterface
     private readonly UrlGenerator $urlGenerator,
     private readonly UrlContextProviderInterface $urlContextProvider,
     private readonly ?FileLinkGenerator $fileLinkGenerator = null,
+    private readonly ?SocialProfiles $socialProfiles = null,
+    private readonly ?JsonLdCollector $jsonLdCollector = null,
+    private readonly ?LoggerInterface $logger = null,
   ) {
   }
 
@@ -304,16 +315,19 @@ class SeoMetadata implements ResetInterface
 
   /**
    * getTwitter
-   * The Twitter card of the page, without the empty values.
+   * The Twitter card of the page, without the empty values. twitter:site is the account of the X (Twitter) profile of
+   * the site (SocialProfiles).
    *
    * @return array<string, string>
    */
   public function getTwitter(): array
   {
     $openGraph = $this->getOpenGraph();
+    $context = $this->getUrlParameter()?->getContext() ?? $this->urlContextProvider->getCurrentContext();
 
     return array_filter([
       'twitter:card' => isset($openGraph['og:image']) ? 'summary_large_image' : 'summary',
+      'twitter:site' => $this->socialProfiles?->twitterAccount($context),
       'twitter:title' => $openGraph['og:title'] ?? null,
       'twitter:description' => $openGraph['og:description'] ?? null,
       'twitter:image' => $openGraph['og:image'] ?? null,
@@ -366,6 +380,42 @@ class SeoMetadata implements ResetInterface
     }
 
     return $alternates;
+  }
+
+  /**
+   * getJsonLdContext
+   * The page for the JSON-LD providers: its context, its URL, whether it is the homepage, its canonical URL, the URL
+   * of the homepage of its context and its object (loaded on first use).
+   *
+   * @return JsonLdContext
+   */
+  public function getJsonLdContext(): JsonLdContext
+  {
+    $urlParameter = $this->getUrlParameter();
+    $context = $urlParameter?->getContext() ?? $this->urlContextProvider->getCurrentContext();
+
+    return new JsonLdContext(
+      $context,
+      $urlParameter,
+      null !== $urlParameter ? $this->indexedUrl($urlParameter) : null,
+      null !== $urlParameter && '' === $urlParameter->getPath(),
+      $this->getCanonical(),
+      $this->urlGenerator->generateByPath('', $context, null, [], UrlGeneratorInterface::ABSOLUTE_URL),
+      null !== $urlParameter ? fn (): ?object => $this->urlResolver->resolveObject($urlParameter) : null,
+      $this->logger,
+    );
+  }
+
+  /**
+   * getJsonLd
+   * The JSON-LD graph of the page (JsonLdCollector), encoded to be written as it is in a
+   * <script type="application/ld+json">; null when no provider gives a node or when it cannot be encoded (logged).
+   *
+   * @return string|null
+   */
+  public function getJsonLd(): ?string
+  {
+    return $this->jsonLdCollector?->render($this->getJsonLdContext());
   }
 
   /**

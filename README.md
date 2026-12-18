@@ -199,6 +199,13 @@ public function onTreePageParent(TreePageParentEvent $event): void
   redirection whose source is the new path is disabled, never `A → A`.
 - **Copy.** The copy of an entity gets `<last segment>-copy` (then the suffix of uniqueness), unpublished.
 - **Deletion.** The URLs of the entity are deleted (404) and its automatic redirections are disabled.
+- **Change of domain.** When the domain of the entity changes in a flush (`domainId` or `domainIds` in its changeset,
+  or in the one of its master for a translation: `DoctrineListener::DOMAIN_FIELDS`), its URLs in the contexts it no
+  longer has are deleted as for a deletion: the automatic redirections to them are disabled and their path is
+  released. No redirection is created: the host changes. The URLs of the contexts it keeps are kept, also those
+  without translation in their language. An entity without any context (a disabled site has no context, an unknown
+  domain) keeps all its URLs: they come back with its domain. Nothing is deleted on a save without change of domain,
+  nor by the command.
 
 `UrlParameterTrait` gives `object.urlParameter` to the templates: an `IndexedUrl` (id, path, name, status, access,
 language, domain) read from the index of the URLs without SQL query, `null` when the object has no URL in the
@@ -266,9 +273,122 @@ the Open Graph and Twitter tags of `Austral\SeoBundle\Seo\SeoMetadata` (public a
 - canonical: the canonical of the URL made absolute, or the URL of the page;
 - `hreflang`: the published and public URLs of the same object in the other languages of its domain, and `x-default`;
 - `og:locale` only when the language has the form `language_TERRITORY`.
+- `twitter:site`: the `@account` of the X (Twitter) profile of the site (see
+  [Social profiles of the site](#social-profiles-of-the-site));
+- the JSON-LD of the page, in one `<script type="application/ld+json">` with the CSP nonce of http-bundle
+  (`austral_csp_nonce()`), not rendered when the page has no JSON-LD (see [JSON-LD](#json-ld)).
 
 Each value can be replaced in PHP before the rendering (`setTitle()`, `setDescription()`, `setCanonical()`,
 `setImage()`). Override the template in `templates/bundles/AustralSeoBundle/components/seo-head/seo-head.html.twig`.
+
+### Social profiles of the site
+
+seo-bundle reads the social profiles of a site (Facebook, LinkedIn, X...) and the name of its organization from the
+optional `Austral\SeoBundle\Seo\SocialProfileProviderInterface`. seo-bundle gives no implementation: website-bundle
+implements it with its social networks; an application without website-bundle gives its own with an alias of the
+interface:
+
+```yaml
+# config/services.yaml
+services:
+    Austral\SeoBundle\Seo\SocialProfileProviderInterface:
+        alias: App\Seo\SocialProfileProvider
+```
+
+| Method | Returns |
+|--------|---------|
+| `getSocialProfileUrls(UrlContext $context): array` | The absolute URLs of the profiles of the site of the context, in their order |
+| `getOrganizationName(UrlContext $context): ?string` | The name of the organization of the site, `null` when it is not known |
+
+The provider is read by `Austral\SeoBundle\Seo\SocialProfiles`, which receives it as a closure
+(`!service_closure '@?...SocialProfileProviderInterface'`): the provider is created only when the profiles are read,
+not with `SeoMetadata` on every page. Its methods are called while the `<head>` of the page is rendered: they must not
+throw.
+
+- `urls()`: the URLs of the provider that are valid (valid UTF-8 without white space nor control character, scheme
+  `http` or `https` whatever its case, with a host), in their order, without duplicates; the others are left out.
+- `twitterAccount()`: the `@account` of the first `x.com` or `twitter.com` profile (also `www.` and `mobile.`), written
+  in `twitter:site`; a path that is not an account (`home`, `intent`, `share`, `search`...) is ignored.
+- `organizationName()`: the name given by the provider, else the title suffix of the context (`title_suffix`, else
+  `title_suffix_homepage`) without its separators (`| My site` gives `My site`).
+
+Without provider, there is no `twitter:site` and no `sameAs`.
+
+### JSON-LD
+
+Each page gets at most one JSON-LD script: `{"@context": "https://schema.org", "@graph": [...]}`, built by
+`Austral\SeoBundle\JsonLd\JsonLdCollector` from the nodes of every JSON-LD provider. A provider implements
+`Austral\SeoBundle\JsonLd\JsonLdProviderInterface`; with autoconfiguration, it is tagged
+`austral_seo.json_ld_provider` (priority 0). An application provider for its articles:
+
+```php
+namespace App\JsonLd;
+
+use App\Entity\Article;
+use Austral\SeoBundle\JsonLd\JsonLdContext;
+use Austral\SeoBundle\JsonLd\JsonLdProviderInterface;
+
+final class ArticleJsonLdProvider implements JsonLdProviderInterface
+{
+  public function nodes(JsonLdContext $context): iterable
+  {
+    $article = $context->getObject();
+    if (!$article instanceof Article || null === $context->url)
+    {
+      return [];
+    }
+
+    return [[
+      '@type' => 'Article',
+      '@id' => $context->url.'#article',
+      'headline' => $article->getTitle(),
+      'url' => $context->url,
+    ]];
+  }
+}
+```
+
+Without autoconfiguration, or to set its priority, tag it:
+
+```yaml
+services:
+    App\JsonLd\ArticleJsonLdProvider:
+        tags:
+            - { name: austral_seo.json_ld_provider, priority: 10 }
+```
+
+`JsonLdContext` describes the page:
+
+| Member | Content |
+|--------|---------|
+| `urlContext` | The URL context of the page |
+| `urlParameter`, `indexedUrl` | The URL of the page and the same URL in the index of the URLs; `null` for a page without URL |
+| `isHomepage` | The page is the homepage of its context (empty path) |
+| `url` | The absolute canonical URL of the page |
+| `homepageUrl` | The absolute URL of the homepage of the context |
+| `getObject()` | The object of the page (`UrlResolver::resolveObject()`), loaded on the first call only: a provider that does not need it costs no query. `null` for a page without object, or when several objects match the URL (logged) |
+
+- A node is an array with a `@type` (a node without `@type` is ignored); its `@context` is removed, the graph gives it.
+- When two nodes have the same `@id`, the node of the provider with the highest priority is kept: a provider of the
+  application (priority 0) replaces a node of seo-bundle (priority -100).
+- The graph is built once by page and request (`kernel.reset`). Without node, no script is rendered.
+- A provider must not throw. The nodes of a provider that throws are ignored, and a graph that cannot be encoded is not
+  rendered: both are logged, the page is still rendered.
+- The graph is encoded with `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES |
+  JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE` (`JsonLdCollector::JSON_FLAGS`): `<`, `>`, `&`, `'` and `"`
+  are written `\u003C`..., so a value cannot close the script.
+
+seo-bundle gives one provider, `JsonLd\Provider\OrganizationJsonLdProvider` (priority -100), on the homepage only:
+
+- `Organization` (`@id` `<homepage URL>#organization`): `name` (`SocialProfiles::organizationName()`), `url` and
+  `sameAs` (the social profiles); not given when neither the name nor a profile is known;
+- `WebSite` (`@id` `<homepage URL>#website`): `url`, `name`, `inLanguage` (the language of the context, `fr_FR` gives
+  `fr-FR`) and `publisher` (the `Organization`).
+
+A provider of the application that gives a node with the same `@id` replaces it. `SeoMetadata::getJsonLdContext()`
+gives the context of the current page, `SeoMetadata::getJsonLd()` its encoded graph.
+
+The errors of the JSON-LD are logged on the Monolog channel `austral_seo`: add it to your handlers.
 
 ### Sitemap and robots.txt
 
@@ -332,6 +452,7 @@ php bin/console austral:seo:generate --context=default_fr  # in one context (key
 ```
 
 Generates the URLs of every entity with `#[UrlParameterObject]` as when they are saved, by batches of 100 objects.
+The command never deletes the URLs of a context that an object no longer has: they are deleted when its domain changes.
 
 ### Administration (admin-bundle)
 
@@ -414,6 +535,12 @@ owners is open as soon as one of them opens it. See [docs/protection.md](docs/pr
   stored value alone.
 - **CSRF and session.** The password form needs a session and `framework.csrf_protection`: without the CSRF token
   manager, every attempt is refused (400).
+- **JSON-LD written with `|raw`.** The template of `Austral:SeoHead` escapes every value but one: the JSON-LD is
+  written with `|raw` in its `<script type="application/ld+json">`. This exception is justified: `JsonLdCollector`
+  encodes the graph with the `JSON_HEX_TAG`, `JSON_HEX_AMP`, `JSON_HEX_APOS` and `JSON_HEX_QUOT` flags, so `<`, `>`,
+  `&`, `'` and `"` are written `\u003C`... and no value can close the script or add markup; escaping it with Twig would
+  break the JSON. An override of the template must write `metadata.jsonLd` as it is, never inside another string, and
+  keep `nonce="{{ austral_csp_nonce() }}"`.
 
 ## Documentation
 

@@ -15,6 +15,7 @@ namespace Austral\SeoBundle\DependencyInjection;
 
 use Austral\AdminBundle\DependencyInjection\AdminModulesPrepender;
 use Austral\SeoBundle\Controller\ProtectionController;
+use Austral\SeoBundle\JsonLd\JsonLdProviderInterface;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
@@ -83,6 +84,10 @@ class AustralSeoExtension extends Extension implements PrependExtensionInterface
     // Rule of the uploads of the social images, merged by entity-file-bundle (EntityFileCompiler)
     $loader->load('austral_entity_file.yaml');
     $this->loadBridges($container, $loader);
+
+    // The JSON-LD providers of the application (JsonLdProviderInterface): nodes of the JSON-LD of the pages
+    $container->registerForAutoconfiguration(JsonLdProviderInterface::class)
+      ->addTag(JsonLdProviderInterface::TAG);
   }
 
   /**

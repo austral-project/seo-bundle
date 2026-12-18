@@ -235,6 +235,11 @@ The URLs are generated only when the objects are written (flush, copy, command),
 unique in its context (domain + language): a path already taken gets a suffix (`-2`, `-3`...). Each URL has its own
 last segment; a change in one domain or language is not copied to the others.
 
+When the domain of an object changes (its form, or the page "Unattached elements" of domain-bundle), its URLs in the
+contexts it no longer has are deleted, without redirection: its old site answers a 404 for them, and their paths are
+free again. An object without any context (its site is disabled) keeps its URLs. `austral:seo:generate` never deletes
+them.
+
 The command is renamed:
 
 ```bash
@@ -263,6 +268,13 @@ The messages of `AllowedDomain` are translation keys of the domain `validators`
 
 The SEO tags of a page are rendered by `<twig:Austral:SeoHead />` (`Seo\SeoMetadata`), with `hreflang`. The sitemap and
 robots.txt are served by seo-bundle (see [Update the dependencies](#update-the-dependencies)).
+
+`<twig:Austral:SeoHead />` also renders `twitter:site` and the JSON-LD of the page (`Organization` and `WebSite` on the
+homepage, and the nodes of the JSON-LD providers of the application: see the README). The accounts of the social
+networks of social-network-bundle 3.1 (not ported to 4.0) are now in website-bundle, which gives them to seo-bundle
+through `Seo\SocialProfileProviderInterface`; the sharing fields of a page (social title, description and image) are
+the fields of its URL. The errors of the JSON-LD are logged on the channel `austral_seo`: add it to your Monolog
+handlers.
 
 ### Protection
 

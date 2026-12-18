@@ -46,7 +46,11 @@ use Symfony\Contracts\Service\ResetInterface;
  * - a URL is saved only when it is new or when its name, its path or its context changed;
  * - when a path changes, the paths of the URLs under it change too (by prefix, in the same context only), with an
  *   automatic redirection for each in this context (RedirectionGenerator);
- * - the copy of an object gets the values of the URLs of its source, "<pathLast>-copy" and the status unpublished.
+ * - the copy of an object gets the values of the URLs of its source, "<pathLast>-copy" and the status unpublished;
+ * - a URL whose context is not a context of its object any more (its domain changed: another site, a domain deleted,
+ *   every domain) is deleted when all the URLs of the object are generated, without redirection (the host of the
+ *   context changes); a context kept without translation in its language keeps its URL, as before, and an object
+ *   without any context (domain disabled or deleted) keeps all its URLs.
  *
  * The URLs created, changed or deleted are kept until they are saved (getChanges(), getRemovals()): the generator does
  * not write in the database itself. The URLs of an object can be prepared before its form is saved (prepare()):
@@ -210,16 +214,21 @@ class UrlParameterGenerator implements ResetInterface
 
   /**
    * generate
-   * Creates or updates the URLs of an object in its contexts (or in one of them).
+   * Creates or updates the URLs of an object in its contexts (or in one of them). When the domain of the object
+   * changed ($domainChanged, given by DoctrineListener when the changeset of the object has domainId or domainIds) and
+   * every context is generated ($only null), the URLs of the contexts that are not contexts of the object any more are
+   * deleted (removeStaleRows()). Never on a save without change of domain, nor by the command austral:seo:generate
+   * (a URL of a context that is not read for now is kept).
    *
    * @param EntityInterface<T> $object
-   * @param UrlContext|null    $only   Only this context (command austral:seo:generate --context)
+   * @param UrlContext|null    $only          Only this context (command austral:seo:generate --context)
+   * @param bool               $domainChanged Whether the domain of the object changed in the flush
    *
    * @return void
    *
    * @throws InvalidTreePageParentException when the parent of the object is refused by the provider of the contexts
    */
-  public function generate(EntityInterface $object, ?UrlContext $only = null): void
+  public function generate(EntityInterface $object, ?UrlContext $only = null, bool $domainChanged = false): void
   {
     $mapping = $this->urlObjectRegistry->getMapping($object);
     if (null === $mapping)
@@ -234,11 +243,14 @@ class UrlParameterGenerator implements ResetInterface
     $sourceRows = null !== $source ? $this->rowsOf($this->urlObjectRegistry->getObjectClass($source), $source->getId()) : [];
 
     $languageCurrent = $object instanceof TranslateMasterInterface ? $object->getLanguageCurrent() : null;
+    /** @var array<string, true> $contextKeys keys of the contexts of the object, with or without translation */
+    $contextKeys = [];
     try
     {
       foreach ($this->urlContextProvider->getObjectContexts($object) as $context)
       {
         $key = $context->getKey();
+        $contextKeys[$key] = true;
         if ((null !== $only && !$only->equals($context)) || isset($this->generated[$splId][$key]))
         {
           continue;
@@ -279,6 +291,10 @@ class UrlParameterGenerator implements ResetInterface
     }
     if (null === $only)
     {
+      if ($domainChanged)
+      {
+        $this->removeStaleRows($objectClass, $object->getId(), $contextKeys, $pending);
+      }
       unset($this->pending[$splId]);
     }
   }
@@ -335,6 +351,51 @@ class UrlParameterGenerator implements ResetInterface
       $this->removals[$row->getId()] = $row;
     }
     $this->loaded[$this->objectKey($objectClass, $object->getId())] = [];
+  }
+
+  /**
+   * removeStaleRows
+   * Called by generate() only when the domain of the object changed in the flush.
+   * Deletes the URLs of an object whose context is not one of its contexts any more (its domain changed), as remove()
+   * does for one URL: the path is released and the automatic redirections to the URL are disabled
+   * (RedirectionGenerator::onRemove()), no redirection is created (the host of the context is another one). A new URL
+   * prepared for such a context (prepare()) is not saved. The URLs of the contexts of the object are kept, those
+   * without translation in their language included. An object without any context keeps all its URLs: its domain is
+   * disabled or unknown for now (a disabled site has no context), its URLs come back with it.
+   *
+   * @param class-string                            $objectClass
+   * @param string                                  $objectId
+   * @param array<string, true>                     $contextKeys Keys of the contexts of the object
+   * @param array<string, UrlParameterInterface<T>> $pending     New URLs prepared for the object, by key of context
+   *
+   * @return void
+   */
+  private function removeStaleRows(string $objectClass, string $objectId, array $contextKeys, array $pending): void
+  {
+    if ([] === $contextKeys)
+    {
+      return;
+    }
+    $objectKey = $this->objectKey($objectClass, $objectId);
+    foreach ($this->rowsOf($objectClass, $objectId) as $key => $row)
+    {
+      if (\array_key_exists($key, $contextKeys))
+      {
+        continue;
+      }
+      $this->redirectionGenerator->onRemove($row);
+      $this->pathAllocator->release($row);
+      unset($this->changes[$row->getId()], $this->loaded[$objectKey][$key]);
+      $this->removals[$row->getId()] = $row;
+    }
+    foreach ($pending as $key => $row)
+    {
+      if (!\array_key_exists($key, $contextKeys))
+      {
+        unset($this->changes[$row->getId()]);
+        $this->removals[$row->getId()] = $row;
+      }
+    }
   }
 
   /**

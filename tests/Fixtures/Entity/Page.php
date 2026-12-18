@@ -63,6 +63,13 @@ class Page extends Entity implements TreePageInterface, UrlParameterAwareInterfa
   protected ?string $slug = null;
 
   /**
+   * @var string|null Domain of the page, as the field of domain-bundle (a change of it is a change of domain for
+   *                  DoctrineListener: DOMAIN_FIELDS)
+   */
+  #[ORM\Column(name: 'domain_id', type: Types::STRING, length: 255, nullable: true)]
+  protected ?string $domainId = null;
+
+  /**
    * @var Page|null
    */
   #[ORM\ManyToOne(targetEntity: Page::class)]
@@ -169,6 +176,26 @@ class Page extends Entity implements TreePageInterface, UrlParameterAwareInterfa
   public function setParent(?Page $parent): static
   {
     $this->parent = $parent;
+
+    return $this;
+  }
+
+  /**
+   * @return string|null
+   */
+  public function getDomainId(): ?string
+  {
+    return $this->domainId;
+  }
+
+  /**
+   * @param string|null $domainId
+   *
+   * @return $this
+   */
+  public function setDomainId(?string $domainId): static
+  {
+    $this->domainId = $domainId;
 
     return $this;
   }

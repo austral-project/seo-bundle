@@ -23,6 +23,8 @@ use Austral\SeoBundle\Listener\DoctrineListener;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Document;
 use Austral\SeoBundle\Tests\Fixtures\Entity\News;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
+use Austral\SeoBundle\Tests\Fixtures\Entity\Product;
+use Austral\SeoBundle\Tests\Fixtures\Entity\ProductTranslate;
 use Austral\SeoBundle\Tests\Fixtures\Entity\UrlParameter;
 use Austral\SeoBundle\Tests\Fixtures\MultiDomainUrlContextProvider;
 use Austral\SeoBundle\Tests\Fixtures\SeoKit;
@@ -709,6 +711,252 @@ final class UrlParameterGeneratorTest extends TestCase
     self::assertSame([], $kit->generator->getChanges());
     self::assertSame([], $kit->generator->getRemovals());
     self::assertCount(1, $kit->generator->getPendingRows($other));
+  }
+
+  /**
+   * The domain of an object changed (another site): its URL of the context it is not in any more is deleted, without
+   * redirection (the host changes); its URL of the context it keeps is kept.
+   */
+  public function testTheUrlOfAContextThatTheObjectLeftIsDeleted(): void
+  {
+    $contexts = [new UrlContext('a', 'fr'), new UrlContext('b', 'fr')];
+    $provider = new MultiDomainUrlContextProvider($contexts);
+    $kit = new SeoKit([], $provider);
+    $page = $kit->page('Event');
+    $kit->page('Other');
+    $kit->save();
+    $kept = $kit->url($page, $contexts[0]);
+    self::assertInstanceOf(UrlParameter::class, $kept);
+    self::assertInstanceOf(UrlParameter::class, $kit->url($page, $contexts[1]));
+
+    $this->leaveContext($kit, $provider, $page, [$contexts[0]]);
+
+    self::assertNull($kit->url($page, $contexts[1]));
+    self::assertSame(['Other' => 'other'], $kit->paths($contexts[1]));
+    self::assertSame($kept->getId(), $kit->url($page, $contexts[0])?->getId(), 'The URL of the context kept is kept.');
+    self::assertSame([], $kit->redirections($contexts[1], false), 'No redirection to another host.');
+    self::assertSame([], $kit->redirections($contexts[0], false));
+  }
+
+  /**
+   * The automatic redirections to a URL deleted are disabled (as when its object is deleted).
+   */
+  public function testTheAutomaticRedirectionsToAUrlDeletedAreDisabled(): void
+  {
+    $contexts = [new UrlContext('a', 'fr'), new UrlContext('b', 'fr')];
+    $provider = new MultiDomainUrlContextProvider($contexts);
+    $kit = new SeoKit([], $provider);
+    $page = $kit->page('Event');
+    $kit->save();
+    $url = $kit->url($page, $contexts[1]);
+    self::assertInstanceOf(UrlParameter::class, $url);
+    $url->setPathLast('festival');
+    $kit->save();
+    self::assertSame(['event => festival'], $kit->redirections($contexts[1]));
+
+    $this->leaveContext($kit, $provider, $page, [$contexts[0]]);
+
+    self::assertNull($kit->url($page, $contexts[1]));
+    self::assertSame([], $kit->redirections($contexts[1]), 'Disabled.');
+    self::assertSame(['event => festival (inactive)'], $kit->redirections($contexts[1], false));
+  }
+
+  /**
+   * The path of a URL deleted is free in its context.
+   */
+  public function testThePathOfAUrlDeletedIsFree(): void
+  {
+    $contexts = [new UrlContext('a', 'fr'), new UrlContext('b', 'fr')];
+    $provider = new MultiDomainUrlContextProvider($contexts);
+    $kit = new SeoKit([], $provider);
+    $page = $kit->page('Event');
+    $kit->save();
+
+    $this->leaveContext($kit, $provider, $page, [$contexts[0]]);
+    $other = $kit->page('Event');
+    $kit->save();
+
+    self::assertSame('event', $kit->url($other, $contexts[1])?->getPath());
+    self::assertSame('event-2', $kit->url($other, $contexts[0])?->getPath(), 'The URL kept in A keeps its path.');
+  }
+
+  /**
+   * The generation of one context (command --context, parent generated in a context) deletes nothing.
+   */
+  public function testTheGenerationOfOneContextDeletesNothing(): void
+  {
+    $contexts = [new UrlContext('a', 'fr'), new UrlContext('b', 'fr')];
+    $provider = new MultiDomainUrlContextProvider($contexts);
+    $kit = new SeoKit([], $provider);
+    $page = $kit->page('Event');
+    $kit->save();
+    $provider->objectContexts = static fn (): array => [$contexts[0]];
+    $page = $kit->doctrine->find(Page::class, $page->getId());
+    self::assertInstanceOf(Page::class, $page);
+
+    $kit->generator->generate($page, $contexts[0], true);
+
+    self::assertSame([], $kit->generator->getRemovals(), 'One context, even when the domain changed.');
+
+    $kit->generator->generate($page);
+    self::assertSame([], $kit->generator->getRemovals(), 'Without change of domain (the command, a simple save): nothing.');
+
+    $kit->generator->generate($page, null, true);
+    self::assertCount(1, $kit->generator->getRemovals(), 'Every context generated, the domain changed: the URL of B is deleted.');
+    self::assertSame('b', $kit->generator->getRemovals()[0]->getDomainId());
+  }
+
+  /**
+   * A context kept without translation in its language keeps its URL: "no translation" is not "context left".
+   */
+  public function testAContextKeptWithoutTranslationKeepsItsUrl(): void
+  {
+    $contexts = [new UrlContext('a', 'fr'), new UrlContext('a', 'en')];
+    $provider = new MultiDomainUrlContextProvider($contexts);
+    $kit = new SeoKit([], $provider);
+    $product = new Product();
+    $product->addTranslateByLanguage(new ProductTranslate('Chaussures', 'fr'))->addTranslateByLanguage(new ProductTranslate('Shoes', 'en'));
+    $kit->doctrine->persist($product);
+    $kit->save();
+    self::assertInstanceOf(UrlParameter::class, $kit->url($product, $contexts[1]));
+    $english = $kit->doctrine->getRepository(ProductTranslate::class)->findOneBy(['language' => 'en']);
+    self::assertInstanceOf(ProductTranslate::class, $english);
+    $kit->doctrine->remove($english);
+    $kit->save();
+    $product = $kit->doctrine->find(Product::class, $product->getId());
+    self::assertInstanceOf(Product::class, $product);
+    self::assertNull($product->getTranslateByLanguage('en'));
+
+    $kit->generator->generate($product);
+
+    self::assertSame([], $kit->generator->getRemovals());
+
+    $kit->generator->generate($product, null, true);
+    self::assertSame([], $kit->generator->getRemovals(), 'The domain changed, the context is kept: its URL too.');
+
+    // The context left, the URL is deleted (when the domain changed only)
+    $kit->generator->reset();
+    $provider->objectContexts = static fn (): array => [$contexts[0]];
+    $kit->generator->generate($product);
+    self::assertSame([], $kit->generator->getRemovals(), 'Without change of domain: nothing.');
+    $kit->generator->generate($product, null, true);
+    self::assertCount(1, $kit->generator->getRemovals());
+    self::assertSame('en', $kit->generator->getRemovals()[0]->getLanguage());
+  }
+
+  /**
+   * An object without any context (domain disabled or unknown for now) keeps all its URLs: they come back with it.
+   */
+  public function testAnObjectWithoutAnyContextKeepsItsUrls(): void
+  {
+    $contexts = [new UrlContext('a', 'fr'), new UrlContext('b', 'fr')];
+    $provider = new MultiDomainUrlContextProvider($contexts);
+    $kit = new SeoKit([], $provider);
+    $page = $kit->page('Event');
+    $kit->save();
+
+    $this->leaveContext($kit, $provider, $page, []);
+
+    self::assertSame('event', $kit->url($page, $contexts[0])?->getPath());
+    self::assertSame('event', $kit->url($page, $contexts[1])?->getPath());
+  }
+
+  /**
+   * A URL prepared by the form for a context the object left is not saved.
+   */
+  public function testAPreparedUrlOfAContextLeftIsNotSaved(): void
+  {
+    $contexts = [new UrlContext('a', 'fr'), new UrlContext('b', 'fr')];
+    $provider = new MultiDomainUrlContextProvider($contexts);
+    $kit = new SeoKit([], $provider);
+    $page = new Page('Offer');
+    // A new object with a domain: domainId is in the changeset of its insertion
+    $page->setDomainId('a');
+    $rows = $kit->generator->prepare($page);
+    self::assertCount(2, $rows);
+
+    $provider->objectContexts = static fn (): array => [$contexts[0]];
+    $kit->doctrine->persist($page);
+    foreach ($rows as $row)
+    {
+      $kit->doctrine->persist($row);
+    }
+    $kit->save();
+
+    self::assertSame('offer', $kit->url($page, $contexts[0])?->getPath());
+    self::assertNull($kit->url($page, $contexts[1]));
+    self::assertSame([], $kit->paths($contexts[1]));
+  }
+
+  /**
+   * A simple save (no change of domain) deletes nothing, even when the object is not in a context any more (a context
+   * not read for now): the URLs are deleted only when the domain changes.
+   */
+  public function testASaveWithoutChangeOfDomainDeletesNothing(): void
+  {
+    $contexts = [new UrlContext('a', 'fr'), new UrlContext('b', 'fr')];
+    $provider = new MultiDomainUrlContextProvider($contexts);
+    $kit = new SeoKit([], $provider);
+    $page = $kit->page('Event');
+    $kit->save();
+    $url = $kit->url($page, $contexts[1]);
+    self::assertInstanceOf(UrlParameter::class, $url);
+
+    $this->leaveContext($kit, $provider, $page, [$contexts[0]], false);
+
+    $kept = $kit->url($page, $contexts[1]);
+    self::assertInstanceOf(UrlParameter::class, $kept, 'Kept.');
+    self::assertSame($url->getId(), $kept->getId());
+    self::assertSame('event', $kept->getPath());
+  }
+
+  /**
+   * The change of domain is read from the changeset of the object: the same domain set again is not a change.
+   */
+  public function testTheSameDomainSetAgainIsNotAChange(): void
+  {
+    $contexts = [new UrlContext('a', 'fr'), new UrlContext('b', 'fr')];
+    $provider = new MultiDomainUrlContextProvider($contexts);
+    $kit = new SeoKit([], $provider);
+    $page = $kit->page('Event');
+    $page->setDomainId('a');
+    $kit->save();
+    $id = $page->getId();
+    $provider->objectContexts = static fn (EntityInterface $object): array => $id === $object->getId() ? [$contexts[0]] : $contexts;
+    $page = $kit->doctrine->find(Page::class, $id);
+    self::assertInstanceOf(Page::class, $page);
+
+    $page->setDomainId('a')->setName('Event (saved)');
+    $kit->save();
+
+    self::assertInstanceOf(UrlParameter::class, $kit->url($page, $contexts[1]));
+  }
+
+  public function testTheDomainFieldsOfTheListener(): void
+  {
+    self::assertSame(['domainId', 'domainIds'], DoctrineListener::DOMAIN_FIELDS);
+  }
+
+  /**
+   * leaveContext
+   * The object is in these contexts only from now on: it is saved again, its domain changed (domainId in its
+   * changeset), or only its name.
+   *
+   * @param list<UrlContext> $objectContexts
+   */
+  private function leaveContext(SeoKit $kit, MultiDomainUrlContextProvider $provider, Page $page, array $objectContexts, bool $domainChanged = true): void
+  {
+    $id = $page->getId();
+    $contexts = $provider->getContexts();
+    $provider->objectContexts = static fn (EntityInterface $object): array => $id === $object->getId() ? $objectContexts : $contexts;
+    $page = $kit->doctrine->find(Page::class, $id);
+    self::assertInstanceOf(Page::class, $page);
+    $page->setName($page->getName().' (moved)');
+    if ($domainChanged)
+    {
+      $page->setDomainId('moved-'.bin2hex(random_bytes(4)));
+    }
+    $kit->save();
   }
 
   /**

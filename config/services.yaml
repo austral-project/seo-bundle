@@ -140,6 +140,30 @@ services:
   Austral\Contracts\Link\LinkResolverInterface:
     alias:  Austral\SeoBundle\Routing\LinkResolver
 
+  ##### Social profiles of the site: SocialProfileProviderInterface is optional, implemented by website-bundle or the
+  ##### application (alias of the interface)
+  ##### (lazy: the provider is created only when the profiles are read, not with SeoMetadata on every page)
+  Austral\SeoBundle\Seo\SocialProfiles:
+    arguments:
+      $urlContextProvider:    '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $socialProfileProvider: !service_closure '@?Austral\SeoBundle\Seo\SocialProfileProviderInterface'
+
+  ##### JSON-LD of the page: the nodes of the providers (JsonLdProviderInterface, tag austral_seo.json_ld_provider,
+  ##### autoconfigured) in one graph; the Organization and the WebSite of the site on the homepage
+  Austral\SeoBundle\JsonLd\JsonLdCollector:
+    arguments:
+      $providers: !tagged_iterator austral_seo.json_ld_provider
+      $logger:    '@?logger'
+    tags:
+      - { name: kernel.reset, method: reset }
+      - { name: monolog.logger, channel: austral_seo }
+
+  Austral\SeoBundle\JsonLd\Provider\OrganizationJsonLdProvider:
+    arguments:
+      $socialProfiles: '@Austral\SeoBundle\Seo\SocialProfiles'
+    tags:
+      - { name: austral_seo.json_ld_provider, priority: -100 }
+
   ##### SEO of the page: metadata, component Austral:SeoHead, functions austral_path / austral_url
   Austral\SeoBundle\Seo\SeoMetadata:
     arguments:
@@ -149,8 +173,12 @@ services:
       $urlGenerator:       '@Austral\SeoBundle\Routing\UrlGenerator'
       $urlContextProvider: '@Austral\SeoBundle\Context\UrlContextProviderInterface'
       $fileLinkGenerator:  '@?austral.entity_file.link.generator'
+      $socialProfiles:     '@Austral\SeoBundle\Seo\SocialProfiles'
+      $jsonLdCollector:    '@Austral\SeoBundle\JsonLd\JsonLdCollector'
+      $logger:             '@?logger'
     tags:
       - { name: kernel.reset, method: reset }
+      - { name: monolog.logger, channel: austral_seo }
   austral.seo.metadata:
     alias:  Austral\SeoBundle\Seo\SeoMetadata
     public: true

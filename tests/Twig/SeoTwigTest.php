@@ -13,12 +13,19 @@ declare(strict_types=1);
 
 namespace Austral\SeoBundle\Tests\Twig;
 
+use Austral\HttpBundle\Services\CspNonce;
+use Austral\HttpBundle\Twig\CspExtension;
+use Austral\SeoBundle\JsonLd\JsonLdCollector;
+use Austral\SeoBundle\JsonLd\Provider\OrganizationJsonLdProvider;
 use Austral\SeoBundle\Routing\UrlGenerator;
 use Austral\SeoBundle\Routing\UrlResolver;
 use Austral\SeoBundle\Seo\SeoMetadata;
+use Austral\SeoBundle\Seo\SocialProfiles;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
 use Austral\SeoBundle\Tests\Fixtures\SeoKit;
+use Austral\SeoBundle\Tests\Fixtures\TestJsonLdProvider;
 use Austral\SeoBundle\Tests\Fixtures\TestRouter;
+use Austral\SeoBundle\Tests\Fixtures\TestSocialProfileProvider;
 use Austral\SeoBundle\Twig\Components\SeoHead\SeoHead;
 use Austral\SeoBundle\Twig\SeoExtension;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -32,7 +39,7 @@ use Twig\Loader\FilesystemLoader;
 
 /**
  * The functions austral_path / austral_url and the template of the component Austral:SeoHead (strict variables, every
- * value escaped).
+ * value escaped, the JSON-LD in a script with the CSP nonce).
  */
 #[CoversClass(SeoExtension::class)]
 #[CoversClass(SeoHead::class)]
@@ -121,6 +128,51 @@ final class SeoTwigTest extends TestCase
   }
 
   /**
+   * The JSON-LD of the page in one script with the nonce of the Content Security Policy; a value of a node cannot
+   * close the script.
+   */
+  public function testTheTemplateWithTheJsonLd(): void
+  {
+    $kit = new SeoKit();
+    $home = $kit->page('Home', null, '');
+    $kit->save();
+    $socialProfiles = new SocialProfiles($kit->contextProvider, new TestSocialProfileProvider(['https://x.com/austral'], 'Austral </script><script>alert(1)</script>')->closure());
+    $collector = new JsonLdCollector([new OrganizationJsonLdProvider($socialProfiles)]);
+    $component = new SeoHead($this->metadata($kit, $socialProfiles, $collector));
+    $component->urlParameter = $kit->url($home);
+    $cspNonce = new CspNonce();
+
+    $html = $this->twig($kit, [], $cspNonce)->render('@AustralSeo/components/seo-head/seo-head.html.twig', ['this' => $component]);
+
+    self::assertSame(1, preg_match('#<script type="application/ld\+json" nonce="([^"]+)">(.*?)</script>#s', $html, $matches), $html);
+    self::assertSame($cspNonce->get(), $matches[1]);
+    self::assertSame(1, substr_count($html, '<script'), 'The value of the node opens no script.');
+    self::assertSame(1, substr_count($html, '</script>'), 'The value of the node does not close the script.');
+    $graph = json_decode($matches[2], true, 512, \JSON_THROW_ON_ERROR);
+    self::assertIsArray($graph);
+    self::assertSame('https://schema.org', $graph['@context'] ?? null);
+    self::assertSame('Austral </script><script>alert(1)</script>', $graph['@graph'][0]['name'] ?? null);
+    self::assertStringContainsString('<meta name="twitter:site" content="@austral">', $html);
+  }
+
+  /**
+   * No node: no script.
+   */
+  public function testTheTemplateWithoutJsonLd(): void
+  {
+    $kit = new SeoKit();
+    $page = $kit->page('About');
+    $kit->save();
+    $component = new SeoHead($this->metadata($kit, null, new JsonLdCollector([new TestJsonLdProvider()])));
+    $component->urlParameter = $kit->url($page);
+
+    $html = $this->twig($kit)->render('@AustralSeo/components/seo-head/seo-head.html.twig', ['this' => $component]);
+
+    self::assertStringNotContainsString('<script', $html);
+    self::assertStringNotContainsString('application/ld+json', $html);
+  }
+
+  /**
    * @return UrlGenerator<object>
    */
   private function urlGenerator(SeoKit $kit): UrlGenerator
@@ -137,22 +189,23 @@ final class SeoTwigTest extends TestCase
   /**
    * @return SeoMetadata<object>
    */
-  private function metadata(SeoKit $kit): SeoMetadata
+  private function metadata(SeoKit $kit, ?SocialProfiles $socialProfiles = null, ?JsonLdCollector $jsonLdCollector = null): SeoMetadata
   {
-    return new SeoMetadata($kit->requestStack, new UrlResolver($kit->urlParameters, $kit->redirections, $kit->contextProvider, $kit->registry, $kit->doctrine), $kit->index, $this->urlGenerator($kit), $kit->contextProvider);
+    return new SeoMetadata($kit->requestStack, new UrlResolver($kit->urlParameters, $kit->redirections, $kit->contextProvider, $kit->registry, $kit->doctrine), $kit->index, $this->urlGenerator($kit), $kit->contextProvider, null, $socialProfiles, $jsonLdCollector);
   }
 
   /**
-   * Twig with the templates of the bundle, strict variables.
+   * Twig with the templates of the bundle, strict variables, and the function austral_csp_nonce() of http-bundle.
    *
    * @param array<string, string> $templates
    */
-  private function twig(SeoKit $kit, array $templates = []): Environment
+  private function twig(SeoKit $kit, array $templates = [], ?CspNonce $cspNonce = null): Environment
   {
     $filesystem = new FilesystemLoader();
     $filesystem->addPath(\dirname(__DIR__, 2).'/templates', 'AustralSeo');
     $twig = new Environment(new ChainLoader([new ArrayLoader($templates), $filesystem]), ['strict_variables' => true]);
     $twig->addExtension(new SeoExtension($this->urlGenerator($kit)));
+    $twig->addExtension(new CspExtension($cspNonce ?? new CspNonce()));
 
     return $twig;
   }

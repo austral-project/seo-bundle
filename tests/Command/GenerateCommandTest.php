@@ -14,8 +14,10 @@ declare(strict_types=1);
 namespace Austral\SeoBundle\Tests\Command;
 
 use Austral\SeoBundle\Command\GenerateCommand;
+use Austral\SeoBundle\Context\UrlContext;
 use Austral\SeoBundle\Tests\Fixtures\Entity\News;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
+use Austral\SeoBundle\Tests\Fixtures\MultiDomainUrlContextProvider;
 use Austral\SeoBundle\Tests\Fixtures\SeoKit;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -102,6 +104,28 @@ final class GenerateCommandTest extends TestCase
     self::assertSame('page-1/page-'.((int) ($total / 2) + 1), $paths['Page '.((int) ($total / 2) + 1)]);
     self::assertSame("page-{$total}", basename($paths["Page {$total}"]));
     self::assertSame([], $kit->redirections(null, false));
+  }
+
+  /**
+   * The command never deletes a URL: an object that is not in a context for now (its domain is not read, disabled...)
+   * keeps its URL of this context (UrlParameterGenerator::generate() without change of domain).
+   */
+  public function testTheCommandDeletesNoUrl(): void
+  {
+    $contexts = [new UrlContext('a', 'fr'), new UrlContext('b', 'fr')];
+    $provider = new MultiDomainUrlContextProvider($contexts);
+    $kit = new SeoKit([], $provider);
+    $page = $kit->page('Event');
+    $kit->save();
+    $before = $kit->url($page, $contexts[1]);
+    self::assertNotNull($before);
+    $provider->objectContexts = static fn (): array => [$contexts[0]];
+
+    $tester = new CommandTester($this->command($kit));
+
+    self::assertSame(Command::SUCCESS, $tester->execute([]));
+    self::assertSame($before->getId(), $kit->url($page, $contexts[1])?->getId());
+    self::assertSame('event', $kit->url($page, $contexts[0])?->getPath());
   }
 
   public function testAnUnknownContext(): void

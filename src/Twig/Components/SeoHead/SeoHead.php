@@ -19,8 +19,8 @@ use Austral\SeoBundle\Seo\SeoMetadata;
 /**
  * Austral:SeoHead.
  *
- * The SEO tags of the <head> of a page (SeoMetadata): title, description, robots, canonical, hreflang, Open Graph
- * and Twitter. The URL of the current request by default, or the one given:
+ * The SEO tags of the <head> of a page (SeoMetadata): title, description, robots, canonical, hreflang, Open Graph,
+ * Twitter and the JSON-LD of the page (JsonLdCollector). The URL of the current request by default, or the one given:
  *
  *   <twig:Austral:SeoHead/>
  *   <twig:Austral:SeoHead urlParameter="{{ urlParameter }}"/>

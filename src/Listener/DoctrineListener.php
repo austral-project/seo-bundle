@@ -34,7 +34,9 @@ use Symfony\Contracts\Service\ResetInterface;
  * - postLoad: an object with UrlParameterTrait gets the loader of its URLs (UrlIndex), nothing is read or created;
  * - onFlush: the URLs of the objects inserted, updated (or whose translation is) and deleted are generated
  *   (UrlParameterGenerator), the paths of the URLs whose last segment changed are made again, and the URLs and the
- *   redirections created or changed are added to the flush;
+ *   redirections created or changed are added to the flush; when the domain of an object changed (domainId or
+ *   domainIds in the changeset of the object, or of its master for a translation), the generator is told so, and
+ *   deletes the URLs of the contexts the object does not have any more (only then);
  * - the index of the URLs is invalidated when a URL or a password list changed: at the end of onFlush (the
  *   listeners of the flush read the new values) and again in postFlush (an index read during the flush is dropped);
  *   the generator forgets the work of the flush in postFlush (every flush is handled, not only the first one).
@@ -45,6 +47,12 @@ use Symfony\Contracts\Service\ResetInterface;
  */
 class DoctrineListener implements ResetInterface
 {
+  /**
+   * Fields of the domain of an object (domain-bundle: domainId for one domain, domainIds for several domains): a
+   * change of one of them in the flush is a change of domain.
+   */
+  public const array DOMAIN_FIELDS = ['domainId', 'domainIds'];
+
   /**
    * @var bool a URL or a password list changed in the flush
    */
@@ -116,7 +124,7 @@ class DoctrineListener implements ResetInterface
       $object = $entity instanceof TranslateChildInterface ? $entity->getMaster() : $entity;
       if ($object instanceof EntityInterface && !$unitOfWork->isScheduledForDelete($object) && $this->urlObjectRegistry->isMapped($object))
       {
-        $this->urlParameterGenerator->generate($object);
+        $this->urlParameterGenerator->generate($object, null, $this->domainChanged($unitOfWork, $object));
       }
     }
 
@@ -126,7 +134,7 @@ class DoctrineListener implements ResetInterface
       $object = $this->urlParameterGenerator->getPendingObject($urlParameter);
       if (null !== $object)
       {
-        $this->urlParameterGenerator->generate($object);
+        $this->urlParameterGenerator->generate($object, null, $this->domainChanged($unitOfWork, $object));
         continue;
       }
       if ($unitOfWork->isScheduledForUpdate($urlParameter) && !$this->urlParameterGenerator->isHandled($urlParameter))
@@ -180,6 +188,30 @@ class DoctrineListener implements ResetInterface
   public function reset(): void
   {
     $this->indexChanged = false;
+  }
+
+  /**
+   * domainChanged
+   * Whether the domain of an object changed in the flush: domainId or domainIds (DOMAIN_FIELDS) in its changeset
+   * (empty when the object is not scheduled, as the master of a translation changed alone).
+   *
+   * @param UnitOfWork $unitOfWork
+   * @param object     $object
+   *
+   * @return bool
+   */
+  private function domainChanged(UnitOfWork $unitOfWork, object $object): bool
+  {
+    $changeSet = $unitOfWork->getEntityChangeSet($object);
+    foreach (self::DOMAIN_FIELDS as $field)
+    {
+      if (\array_key_exists($field, $changeSet))
+      {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /**

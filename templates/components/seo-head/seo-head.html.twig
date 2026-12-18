@@ -3,7 +3,8 @@
  #
  # (c) Austral <support@austral.dev>
  #
- # Austral:SeoHead: the SEO tags of the <head> of a page (SeoMetadata). Every value is escaped.
+ # Austral:SeoHead: the SEO tags of the <head> of a page (SeoMetadata). Every value is escaped, but the JSON-LD:
+ # JsonLdCollector encodes it with <, >, &, ' and " escaped (\u003C...), so it is written as it is in its script.
  # Override it in templates/bundles/AustralSeoBundle/components/seo-head/seo-head.html.twig.
  #}
 {%- set metadata = this.metadata -%}
@@ -26,3 +27,7 @@
 {%- for name, content in metadata.twitter %}
 <meta name="{{ name }}" content="{{ content }}">
 {%- endfor %}
+{%- set jsonLd = metadata.jsonLd %}
+{%- if jsonLd is not null %}
+<script type="application/ld+json" nonce="{{ austral_csp_nonce() }}">{{ jsonLd|raw }}</script>
+{%- endif %}
