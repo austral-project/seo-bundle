@@ -79,6 +79,14 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
   - dashboard tiles of the published and other URLs.
 - Bridge with elastic-search-bundle 4 (`src/Bridge/ElasticSearch/`): a document by URL, only for the published and
   public URLs, updated when a URL alone changes (status, access, password lists, path, deletion).
+- `Event\TreePageParentEvent` (`austral.seo.tree_page_parent`): dispatched by the generator of the URLs when a
+  `TreePageInterface` has no parent in memory for the domain of a context; a listener gives the parent with
+  `setParent()` (website-bundle: the page listing the class in this domain). The parent given is checked by
+  `isAllowedParent()` as any other, then kept on the object when it uses `TreePageParentTrait` (not asked again).
+  Without listener, nothing changes and no query is made.
+- `UrlResolver::resolveObject(UrlParameterInterface|IndexedUrl $url)`: the object of a URL in one query, a translated
+  object with its translations (relation `translates`) and the language of the URL as current language; no query
+  for an object already held by Doctrine; `null` for a class without URL or a missing object.
 - `UrlParameter` implements `CropperInterface` (column `cropper_data`) for its social image.
 - Configuration: `languages`, `defaults` (`index`, `follow`, `title_suffix`, `title_suffix_homepage`), `routes.page`
   (default `austral_website_page`), `routes.homepage` (default `austral_website_homepage`), `protection.role`,

@@ -13,12 +13,16 @@ declare(strict_types=1);
 
 namespace Austral\SeoBundle\Routing;
 
+use Austral\Contracts\Translate\TranslateMasterInterface;
 use Austral\SeoBundle\Context\UrlContext;
 use Austral\SeoBundle\Context\UrlContextProviderInterface;
 use Austral\SeoBundle\Entity\Interfaces\RedirectionInterface;
 use Austral\SeoBundle\Entity\Interfaces\UrlParameterInterface;
 use Austral\SeoBundle\EntityManager\RedirectionEntityManager;
 use Austral\SeoBundle\EntityManager\UrlParameterEntityManager;
+use Austral\SeoBundle\Index\IndexedUrl;
+use Austral\SeoBundle\Mapping\UrlObjectRegistry;
+use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\NonUniqueResultException;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -28,7 +32,8 @@ use Symfony\Component\HttpFoundation\Request;
  * The URL of a path in a context (the current one by default): one indexed query; when no URL has this path, the
  * active redirection of the path in the same context; null otherwise (404). The front controller that displays the
  * page keeps the URL in the attribute REQUEST_ATTRIBUTE of the request (setRequestUrlParameter()): the protection
- * (ProtectionListener) and the SEO of the page (SeoMetadata) read it there.
+ * (ProtectionListener) and the SEO of the page (SeoMetadata) read it there. The object of a URL is loaded by
+ * resolveObject(): one query, its translations included, none when Doctrine already holds it.
  *
  * @template T of object
  *
@@ -47,19 +52,24 @@ class UrlResolver
    * @param UrlParameterEntityManager<T> $urlParameterEntityManager
    * @param RedirectionEntityManager<T>  $redirectionEntityManager
    * @param UrlContextProviderInterface  $urlContextProvider
+   * @param UrlObjectRegistry<T>         $urlObjectRegistry
+   * @param EntityManagerInterface       $entityManager
    */
   public function __construct(
     private readonly UrlParameterEntityManager $urlParameterEntityManager,
     private readonly RedirectionEntityManager $redirectionEntityManager,
     private readonly UrlContextProviderInterface $urlContextProvider,
+    private readonly UrlObjectRegistry $urlObjectRegistry,
+    private readonly EntityManagerInterface $entityManager,
   ) {
   }
 
   /**
    * resolve
-   * The URL of a path, or the active redirection of the path, or null.
+   * The URL of a path, or the active redirection of the path, or null. The path is used as given: it must be decoded
+   * already (a route parameter, a path of the index), it is never decoded again (no double decoding).
    *
-   * @param string          $path    Path of the request, with or without its slashes
+   * @param string          $path    Decoded path of the request, with or without its slashes
    * @param UrlContext|null $context The current context by default
    *
    * @return UrlParameterInterface<T>|RedirectionInterface<T>|null
@@ -69,7 +79,7 @@ class UrlResolver
   public function resolve(string $path, ?UrlContext $context = null): UrlParameterInterface|RedirectionInterface|null
   {
     $context ??= $this->urlContextProvider->getCurrentContext();
-    $path = trim(rawurldecode($path), '/');
+    $path = trim($path, '/');
 
     return $this->urlParameterEntityManager->getRepository()?->retrieveByPath($context, $path)
       ?? $this->redirectionEntityManager->getRepository()?->retrieveActiveBySource($context, $path);
@@ -77,9 +87,9 @@ class UrlResolver
 
   /**
    * resolveUrlParameter
-   * The URL of a path, without the redirections.
+   * The URL of a path, without the redirections (decoded path, used as given).
    *
-   * @param string          $path
+   * @param string          $path    Decoded path, with or without its slashes
    * @param UrlContext|null $context
    *
    * @return UrlParameterInterface<T>|null
@@ -90,7 +100,62 @@ class UrlResolver
   {
     $context ??= $this->urlContextProvider->getCurrentContext();
 
-    return $this->urlParameterEntityManager->getRepository()?->retrieveByPath($context, trim(rawurldecode($path), '/'));
+    return $this->urlParameterEntityManager->getRepository()?->retrieveByPath($context, trim($path, '/'));
+  }
+
+  /**
+   * resolveObject
+   * The object of a URL (its class and its id), null when its class has no URL (#[UrlParameterObject]) or when the
+   * object does not exist. A translated object (TranslateMasterInterface with a relation "translates") is loaded with
+   * its translations in the same query, and its current language is the language of the URL. An object already held
+   * by Doctrine is not loaded again.
+   *
+   * @param UrlParameterInterface<T>|IndexedUrl $url
+   *
+   * @return object|null
+   *
+   * @throws NonUniqueResultException
+   */
+  public function resolveObject(UrlParameterInterface|IndexedUrl $url): ?object
+  {
+    if ($url instanceof IndexedUrl)
+    {
+      [$objectClass, $objectId, $language] = [$url->objectClass, $url->objectId, $url->context->language];
+    }
+    else
+    {
+      [$objectClass, $objectId, $language] = [$url->getObjectClass(), $url->getObjectId(), $url->getLanguage()];
+    }
+    if (null === $objectClass || null === $objectId || !$this->urlObjectRegistry->isMapped($objectClass))
+    {
+      return null;
+    }
+    $metadata = $this->entityManager->getClassMetadata($objectClass);
+    $object = $this->entityManager->getUnitOfWork()->tryGetById($objectId, $metadata->rootEntityName);
+    if (!\is_object($object) || !$object instanceof $objectClass || $this->entityManager->isUninitializedObject($object))
+    {
+      $queryBuilder = $this->entityManager->createQueryBuilder()
+        ->select('root')
+        ->from($metadata->getName(), 'root')
+        ->where("root.{$metadata->getSingleIdentifierFieldName()} = :id")
+        ->setParameter('id', $objectId);
+      // The translations in the same query: all of them, a collection partly loaded would lose the others
+      if (is_a($objectClass, TranslateMasterInterface::class, true) && $metadata->hasAssociation('translates') && $metadata->isCollectionValuedAssociation('translates'))
+      {
+        $queryBuilder->leftJoin('root.translates', 'translates')->addSelect('translates');
+      }
+      $object = $queryBuilder->getQuery()->getOneOrNullResult();
+      if (!\is_object($object))
+      {
+        return null;
+      }
+    }
+    if ($object instanceof TranslateMasterInterface)
+    {
+      $object->setCurrentLanguage($language);
+    }
+
+    return $object;
   }
 
   /**

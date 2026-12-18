@@ -171,6 +171,26 @@ class Page extends Entity implements UrlParameterAwareInterface, TreePageInterfa
 - **Path.** The path is `<path of the parent in the same context>/<last segment>` for a `TreePageInterface`
   (`TreePageParentTrait` keeps a parent by domain), the last segment alone otherwise. The last segment is made unique
   in its context with a suffix (`-2`, `-3`...): two URLs of a context never share a path.
+- **Parent given by another bundle.** When a `TreePageInterface` has no parent in memory for the domain of a context
+  (`getTreePageParent()` returns `null`), the generator dispatches `Austral\SeoBundle\Event\TreePageParentEvent`
+  (`TreePageParentEvent::NAME`, `austral.seo.tree_page_parent`) with the object and the context. A listener answers
+  with `setParent()`: the parent is checked by `UrlContextProviderInterface::isAllowedParent()` as any other parent
+  (`InvalidTreePageParentException` when refused), then kept on the object with `addTreePageParent($parent,
+  $domainId)` when it uses `TreePageParentTrait`, so it is not asked again. Without listener or answer, the object
+  has no parent; the event makes no query by itself.
+
+```php
+use Austral\SeoBundle\Event\TreePageParentEvent;
+
+#[AsEventListener(event: TreePageParentEvent::NAME)]
+public function onTreePageParent(TreePageParentEvent $event): void
+{
+  if ($event->getObject() instanceof Product)
+  {
+    $event->setParent($this->catalogPage($event->getContext()->domainId));
+  }
+}
+```
 - **One URL by domain and by language.** At creation, the last segment is the same in every context; then each URL is
   changed on its own (in the SEO form of its context): a change is not copied to the other domains or languages. A
   translated entity has a URL in the languages of its translations.
@@ -214,6 +234,20 @@ source, or `null`. The site (website-bundle or the application) resolves the pat
 with `setRequestUrlParameter()` (attribute `UrlResolver::REQUEST_ATTRIBUTE`, `_austral_seo_url_parameter`): the SEO
 of the page and the protection read it there. It must be set before `kernel.controller` (see
 [Security and deployment](#security-and-deployment)).
+
+`resolveObject()` loads the object of a `UrlParameter` or of an `IndexedUrl` (its class and its id): one query, a
+translated entity (`TranslateMasterInterface` with a relation `translates`) with all its translations in the same
+query, its current language set to the language of the URL. An object already held by Doctrine is returned without
+query (only its current language is set). It returns `null` when the class has no `#[UrlParameterObject]` or when the
+object does not exist any more.
+
+```php
+$url = $urlResolver->resolve($request->getPathInfo());
+if ($url instanceof UrlParameterInterface && null !== $object = $urlResolver->resolveObject($url))
+{
+  $urlResolver->setRequestUrlParameter($request, $url);
+}
+```
 
 ### SEO of the page: `<twig:Austral:SeoHead />`
 

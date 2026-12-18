@@ -233,7 +233,7 @@ final class SeoKit
 
     $this->redirectionGenerator = new RedirectionGenerator($this->redirections, $this->configuration);
     $this->pathAllocator = new PathAllocator($this->urlParameters);
-    $this->generator = new UrlParameterGenerator($this->urlParameters, $this->contextProvider, $this->registry, $this->redirectionGenerator, $this->pathAllocator);
+    $this->generator = new UrlParameterGenerator($this->urlParameters, $this->contextProvider, $this->registry, $this->redirectionGenerator, $this->pathAllocator, $this->dispatcher);
     $this->index = new UrlIndex($this->urlParameters, $this->contextProvider, $this->registry, $cache);
     $this->doctrineListener = new DoctrineListener($this->generator, $this->registry, $this->index);
     $eventManager->addEventListener([Events::postLoad, Events::onFlush, Events::postFlush], $this->doctrineListener);

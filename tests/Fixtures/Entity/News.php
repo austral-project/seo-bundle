@@ -15,20 +15,28 @@ namespace Austral\SeoBundle\Tests\Fixtures\Entity;
 
 use Austral\EntityBundle\Entity\Entity;
 use Austral\SeoBundle\Attribute\UrlParameterObject;
+use Austral\SeoBundle\Entity\Interfaces\TreePageInterface;
+use Austral\SeoBundle\Entity\Traits\TreePageParentTrait;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Ramsey\Uuid\Uuid;
 
 /**
- * News of the tests: a URL without parent page, its own route and key of internal link, its name by __toString().
+ * News of the tests: its own route and key of internal link, its name by __toString(). Its parent page is given by
+ * another bundle (TreePageParentTrait, TreePageParentEvent): without listener, a URL without parent page.
  *
  * @extends Entity<object>
+ *
+ * @implements TreePageInterface<object>
  */
 #[ORM\Table(name: 'test_news')]
 #[ORM\Entity]
 #[UrlParameterObject(keyForObjectLink: 'Actuality', route: 'test_news')]
-class News extends Entity implements \Stringable
+class News extends Entity implements TreePageInterface, \Stringable
 {
+  /** @use TreePageParentTrait<object> */
+  use TreePageParentTrait;
+
   /**
    * @var string
    */

@@ -14,6 +14,10 @@ declare(strict_types=1);
 namespace Austral\SeoBundle\Tests\Routing;
 
 use Austral\SeoBundle\Routing\UrlResolver;
+use Austral\SeoBundle\Tests\Fixtures\Entity\Document;
+use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
+use Austral\SeoBundle\Tests\Fixtures\Entity\Product;
+use Austral\SeoBundle\Tests\Fixtures\Entity\ProductTranslate;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Redirection;
 use Austral\SeoBundle\Tests\Fixtures\Entity\UrlParameter;
 use Austral\SeoBundle\Tests\Fixtures\SeoKit;
@@ -23,7 +27,8 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * A path of a context gives its URL, or else the active redirection of the path, or else nothing.
+ * A path of a context gives its URL, or else the active redirection of the path, or else nothing. A URL gives its
+ * object, with its translation in the language of the URL.
  */
 #[CoversClass(UrlResolver::class)]
 final class UrlResolverTest extends TestCase
@@ -35,7 +40,6 @@ final class UrlResolverTest extends TestCase
   {
     yield 'path' => ['products/shoes'];
     yield 'slashes' => ['/products/shoes/'];
-    yield 'encoded' => ['products%2Fshoes'];
   }
 
   #[DataProvider('paths')]
@@ -49,6 +53,20 @@ final class UrlResolverTest extends TestCase
 
     self::assertInstanceOf(UrlParameter::class, $urlParameter);
     self::assertSame($shoes->getId(), $urlParameter->getObjectId());
+  }
+
+  /**
+   * The path is given decoded by the caller (the router decodes it): it is never decoded again, an encoded path is
+   * not the path of the URL (no double decoding).
+   */
+  public function testAnEncodedPathIsNotDecoded(): void
+  {
+    $kit = new SeoKit();
+    $kit->page('Shoes', $kit->page('Products'));
+    $kit->save();
+
+    self::assertNull($this->resolver($kit)->resolve('products%2Fshoes'));
+    self::assertNull($this->resolver($kit)->resolveUrlParameter('products%2Fshoes'));
   }
 
   public function testTheHomepage(): void
@@ -160,10 +178,125 @@ final class UrlResolverTest extends TestCase
   }
 
   /**
+   * The object of a URL in one query; an object already held by Doctrine without query.
+   */
+  public function testTheObjectOfAUrl(): void
+  {
+    $kit = new SeoKit();
+    $page = $kit->page('About');
+    $kit->save();
+    $url = $kit->url($page);
+    self::assertInstanceOf(UrlParameter::class, $url);
+    $kit->queries->clear();
+    $resolver = $this->resolver($kit);
+
+    $object = $resolver->resolveObject($url);
+
+    self::assertInstanceOf(Page::class, $object);
+    self::assertSame($page->getId(), $object->getId());
+    self::assertSame('About', $object->getName());
+    self::assertCount(1, $kit->queries->selects());
+    $kit->queries->clear();
+    self::assertSame($object, $resolver->resolveObject($url));
+    self::assertSame([], $kit->queries->selects(), 'Held by Doctrine: no query.');
+  }
+
+  public function testTheObjectOfAnIndexedUrl(): void
+  {
+    $kit = new SeoKit();
+    $page = $kit->page('About');
+    $kit->save();
+    $indexedUrl = $kit->index->findByObject($page);
+    self::assertNotNull($indexedUrl);
+
+    $object = $this->resolver($kit)->resolveObject($indexedUrl);
+
+    self::assertInstanceOf(Page::class, $object);
+    self::assertSame($page->getId(), $object->getId());
+  }
+
+  /**
+   * A translated object is loaded with its translations in the same query; its current translation is the one of the
+   * language of the URL.
+   */
+  public function testATranslatedObjectInTheLanguageOfTheUrl(): void
+  {
+    $kit = new SeoKit(['languages' => ['fr', 'en']]);
+    $product = new Product();
+    $product->addTranslateByLanguage(new ProductTranslate('Chaussures', 'fr'))->addTranslateByLanguage(new ProductTranslate('Shoes', 'en'));
+    $kit->doctrine->persist($product);
+    $kit->save();
+    $url = $kit->url($product, $kit->context('fr'));
+    self::assertInstanceOf(UrlParameter::class, $url);
+    self::assertSame('chaussures', $url->getPath());
+    $kit->queries->clear();
+
+    $object = $this->resolver($kit)->resolveObject($url);
+
+    self::assertInstanceOf(Product::class, $object);
+    self::assertSame('fr', $object->getLanguageCurrent());
+    self::assertSame('Chaussures', $object->getTitle());
+    self::assertCount(2, $object->getTranslates(), 'All the translations are loaded.');
+    self::assertCount(1, $kit->queries->selects(), 'One query, the translations included.');
+  }
+
+  /**
+   * An object already held by Doctrine is not loaded again: only its current language changes.
+   */
+  public function testATranslatedObjectAlreadyLoaded(): void
+  {
+    $kit = new SeoKit(['languages' => ['fr', 'en']]);
+    $product = new Product();
+    $product->addTranslateByLanguage(new ProductTranslate('Chaussures', 'fr'))->addTranslateByLanguage(new ProductTranslate('Shoes', 'en'));
+    $kit->doctrine->persist($product);
+    $kit->save();
+    $url = $kit->url($product, $kit->context('en'));
+    self::assertInstanceOf(UrlParameter::class, $url);
+    $loaded = $kit->doctrine->find(Product::class, $product->getId());
+    self::assertInstanceOf(Product::class, $loaded);
+    $loaded->setCurrentLanguage('fr');
+    $kit->queries->clear();
+
+    $object = $this->resolver($kit)->resolveObject($url);
+
+    self::assertSame($loaded, $object);
+    self::assertSame('en', $loaded->getLanguageCurrent());
+    self::assertSame([], $kit->queries->selects());
+  }
+
+  public function testTheObjectOfAUrlNoLongerExists(): void
+  {
+    $kit = new SeoKit();
+    $url = new UrlParameter();
+    $url->setObjectClass(Page::class)->setObjectId('missing')->setLanguage(SeoKit::DEFAULT_LANGUAGE);
+
+    self::assertNull($this->resolver($kit)->resolveObject($url));
+  }
+
+  /**
+   * Only the classes with a URL (#[UrlParameterObject]) are loaded.
+   */
+  public function testTheObjectOfAnUnknownClass(): void
+  {
+    $kit = new SeoKit();
+    $document = new Document();
+    $kit->doctrine->persist($document);
+    $kit->save();
+    $resolver = $this->resolver($kit);
+
+    $url = new UrlParameter();
+    $url->setObjectClass(Document::class)->setObjectId($document->getId())->setLanguage(SeoKit::DEFAULT_LANGUAGE);
+    self::assertNull($resolver->resolveObject($url), 'An entity without URL.');
+    $url->setObjectClass(\stdClass::class);
+    self::assertNull($resolver->resolveObject($url), 'Not an entity.');
+    self::assertNull($resolver->resolveObject(new UrlParameter()), 'A URL without object.');
+  }
+
+  /**
    * @return UrlResolver<object>
    */
   private function resolver(SeoKit $kit): UrlResolver
   {
-    return new UrlResolver($kit->urlParameters, $kit->redirections, $kit->contextProvider);
+    return new UrlResolver($kit->urlParameters, $kit->redirections, $kit->contextProvider, $kit->registry, $kit->doctrine);
   }
 }

@@ -271,7 +271,7 @@ final class ProtectionListenerTest extends TestCase
     $twig->addExtension(new TranslationExtension());
 
     return new ProtectionListener(
-      new UrlResolver($kit->urlParameters, $kit->redirections, $kit->contextProvider),
+      new UrlResolver($kit->urlParameters, $kit->redirections, $kit->contextProvider, $kit->registry, $kit->doctrine),
       $kit->index,
       $this->checker($kit, $granted),
       $twig,

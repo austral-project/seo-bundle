@@ -139,7 +139,7 @@ final class SeoTwigTest extends TestCase
    */
   private function metadata(SeoKit $kit): SeoMetadata
   {
-    return new SeoMetadata($kit->requestStack, new UrlResolver($kit->urlParameters, $kit->redirections, $kit->contextProvider), $kit->index, $this->urlGenerator($kit), $kit->contextProvider);
+    return new SeoMetadata($kit->requestStack, new UrlResolver($kit->urlParameters, $kit->redirections, $kit->contextProvider, $kit->registry, $kit->doctrine), $kit->index, $this->urlGenerator($kit), $kit->contextProvider);
   }
 
   /**

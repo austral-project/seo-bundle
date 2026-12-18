@@ -373,6 +373,6 @@ final class SeoMetadataTest extends TestCase
     $router = TestRouter::create(new RequestContext()->fromRequest($request));
     $urlGenerator = new UrlGenerator($router, $kit->requestStack, $kit->index, $kit->contextProvider, $kit->registry, $kit->configuration);
 
-    return new SeoMetadata($kit->requestStack, new UrlResolver($kit->urlParameters, $kit->redirections, $kit->contextProvider), $kit->index, $urlGenerator, $kit->contextProvider);
+    return new SeoMetadata($kit->requestStack, new UrlResolver($kit->urlParameters, $kit->redirections, $kit->contextProvider, $kit->registry, $kit->doctrine), $kit->index, $urlGenerator, $kit->contextProvider);
   }
 }

@@ -86,6 +86,7 @@ services:
       $urlObjectRegistry:         '@Austral\SeoBundle\Mapping\UrlObjectRegistry'
       $redirectionGenerator:      '@Austral\SeoBundle\Generator\RedirectionGenerator'
       $pathAllocator:             '@Austral\SeoBundle\Generator\PathAllocator'
+      $eventDispatcher:           '@event_dispatcher'
     tags:
       - { name: kernel.reset, method: reset }
 
@@ -112,6 +113,8 @@ services:
       $urlParameterEntityManager: '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'
       $redirectionEntityManager:  '@Austral\SeoBundle\EntityManager\RedirectionEntityManager'
       $urlContextProvider:        '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $urlObjectRegistry:         '@Austral\SeoBundle\Mapping\UrlObjectRegistry'
+      $entityManager:             '@doctrine.orm.entity_manager'
   austral.seo.url_resolver:
     alias:  Austral\SeoBundle\Routing\UrlResolver
     public: true

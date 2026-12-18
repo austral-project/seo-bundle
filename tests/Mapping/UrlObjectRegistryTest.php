@@ -20,6 +20,7 @@ use Austral\SeoBundle\Tests\Fixtures\Entity\Article;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Document;
 use Austral\SeoBundle\Tests\Fixtures\Entity\News;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
+use Austral\SeoBundle\Tests\Fixtures\Entity\Product;
 use Austral\SeoBundle\Tests\Fixtures\SeoKit;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -60,7 +61,7 @@ final class UrlObjectRegistryTest extends TestCase
     self::assertFalse($registry->isMapped(new \stdClass()));
     $classes = $registry->getClasses();
     sort($classes);
-    self::assertSame([Article::class, News::class, Page::class], $classes);
+    self::assertSame([Article::class, News::class, Page::class, Product::class], $classes);
   }
 
   public function testTheClassOfAKeyOfInternalLink(): void

@@ -16,6 +16,7 @@ namespace Austral\SeoBundle\Tests\Generator;
 use Austral\Contracts\Entity\EntityInterface;
 use Austral\Contracts\Enum\PublicationStatus;
 use Austral\SeoBundle\Context\UrlContext;
+use Austral\SeoBundle\Event\TreePageParentEvent;
 use Austral\SeoBundle\Exception\InvalidTreePageParentException;
 use Austral\SeoBundle\Generator\UrlParameterGenerator;
 use Austral\SeoBundle\Listener\DoctrineListener;
@@ -35,6 +36,7 @@ use PHPUnit\Framework\TestCase;
  */
 #[CoversClass(UrlParameterGenerator::class)]
 #[CoversClass(DoctrineListener::class)]
+#[CoversClass(TreePageParentEvent::class)]
 final class UrlParameterGeneratorTest extends TestCase
 {
   public function testANewObjectGetsItsUrlWhenItIsSaved(): void
@@ -548,6 +550,103 @@ final class UrlParameterGeneratorTest extends TestCase
   }
 
   /**
+   * The parent is asked to the other bundles only for an object without parent in memory for the domain.
+   */
+  public function testTheParentIsAskedOnlyWithoutParentInMemory(): void
+  {
+    $kit = new SeoKit();
+    $asked = $this->askedNews($kit);
+    $blog = $kit->page('Blog');
+    $withParent = new News('With parent');
+    $withParent->addTreePageParent($blog);
+    $withoutParent = new News('Without parent');
+    $kit->doctrine->persist($withParent);
+    $kit->doctrine->persist($withoutParent);
+    $kit->save();
+
+    self::assertSame(['Without parent'], $asked->getArrayCopy());
+    self::assertSame(['Blog' => 'blog', 'With parent' => 'blog/with-parent', 'Without parent' => 'without-parent'], $kit->paths());
+  }
+
+  /**
+   * The parent given by a listener gives its path and is kept on the object: it is not asked again for the other
+   * contexts of the same domain.
+   */
+  public function testTheParentGivenByAListenerIsUsedAndKept(): void
+  {
+    $kit = new SeoKit(['languages' => ['fr', 'en']]);
+    $blog = $kit->page('Blog');
+    $asked = $this->askedNews($kit, static fn (TreePageParentEvent $event): TreePageParentEvent => $event->setParent($blog));
+    $news = new News('Big News');
+    $kit->doctrine->persist($news);
+    $kit->save();
+
+    self::assertSame(['Big News'], $asked->getArrayCopy(), 'Asked once for the two languages.');
+    self::assertSame($blog, $news->getTreePageParent());
+    self::assertSame('blog/big-news', $kit->url($news, $kit->context('fr'))?->getPath());
+    self::assertSame('blog/big-news', $kit->url($news, $kit->context('en'))?->getPath());
+  }
+
+  /**
+   * The event gives the object and the context: a parent by domain, kept by domain.
+   */
+  public function testTheParentGivenByAListenerInEachDomain(): void
+  {
+    $contexts = [new UrlContext('a', 'fr'), new UrlContext('b', 'fr')];
+    $kit = new SeoKit([], new MultiDomainUrlContextProvider($contexts));
+    $parents = ['a' => $kit->page('Events'), 'b' => $kit->page('Agenda')];
+    $this->askedNews($kit, static fn (TreePageParentEvent $event): TreePageParentEvent => $event->setParent($parents[$event->getContext()->domainId ?? ''] ?? null));
+    $news = new News('Summer');
+    $kit->doctrine->persist($news);
+    $kit->save();
+
+    self::assertSame('events/summer', $kit->url($news, $contexts[0])?->getPath());
+    self::assertSame('agenda/summer', $kit->url($news, $contexts[1])?->getPath());
+    self::assertSame($parents['a'], $news->getTreePageParent('a'));
+    self::assertSame($parents['b'], $news->getTreePageParent('b'));
+  }
+
+  /**
+   * The parent given by a listener is checked by the provider as the others.
+   */
+  public function testAParentGivenByAListenerAndRefusedFailsTheFlush(): void
+  {
+    $contexts = [new UrlContext('a', 'fr'), new UrlContext('b', 'fr')];
+    $provider = new MultiDomainUrlContextProvider($contexts);
+    $provider->allowedParent = static fn (EntityInterface $object, EntityInterface $parent): bool => !$object instanceof News;
+    $kit = new SeoKit([], $provider);
+    $parent = $kit->page('Domain A only');
+    $this->askedNews($kit, static fn (TreePageParentEvent $event): TreePageParentEvent => $event->setParent($parent));
+    $news = new News('For all');
+    $kit->doctrine->persist($news);
+
+    try
+    {
+      $kit->doctrine->flush();
+      self::fail('The parent is refused.');
+    }
+    catch (InvalidTreePageParentException $exception)
+    {
+      self::assertStringContainsString('cannot belong to the page', $exception->getMessage());
+    }
+    self::assertNull($news->getTreePageParent('a'), 'A parent refused is not kept.');
+  }
+
+  /**
+   * Without listener (or without answer), nothing changes: the object has no parent.
+   */
+  public function testWithoutListenerTheObjectHasNoParent(): void
+  {
+    $kit = new SeoKit();
+    $news = new News('Big News');
+    $kit->doctrine->persist($news);
+    $kit->save();
+
+    self::assertNull($news->getTreePageParent());
+    self::assertSame(['Big News' => 'big-news'], $kit->paths());
+  }
+
+  /**
    * The SEO form of an object prepares its URLs before it is saved: the values given are kept by the generation.
    */
   public function testThePreparedUrlsKeepTheValuesOfTheForm(): void
@@ -610,5 +709,33 @@ final class UrlParameterGeneratorTest extends TestCase
     self::assertSame([], $kit->generator->getChanges());
     self::assertSame([], $kit->generator->getRemovals());
     self::assertCount(1, $kit->generator->getPendingRows($other));
+  }
+
+  /**
+   * askedNews
+   * Listens to the event of the parent: the names of the news asked, in order (the pages without parent are asked too
+   * and are not listed); the answer of the listener given.
+   *
+   * @param (\Closure(TreePageParentEvent<object>): mixed)|null $answer
+   *
+   * @return \ArrayObject<int, string>
+   */
+  private function askedNews(SeoKit $kit, ?\Closure $answer = null): \ArrayObject
+  {
+    /** @var \ArrayObject<int, string> $asked */
+    $asked = new \ArrayObject();
+    $kit->dispatcher->addListener(TreePageParentEvent::NAME, static function (TreePageParentEvent $event) use ($asked, $answer): void {
+      if (!$event->getObject() instanceof News)
+      {
+        return;
+      }
+      $asked[] = (string) $event->getObject();
+      if (null !== $answer)
+      {
+        $answer($event);
+      }
+    });
+
+    return $asked;
   }
 }

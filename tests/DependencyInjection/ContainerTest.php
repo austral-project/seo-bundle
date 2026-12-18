@@ -466,6 +466,19 @@ final class ContainerTest extends TestCase
     self::assertSame([], $container->findTaggedServiceIds('doctrine.event_subscriber'));
   }
 
+  /**
+   * The generator asks the parent of a page by the event dispatcher; the resolver loads the objects of the URLs by
+   * Doctrine.
+   */
+  public function testTheGeneratorAndTheResolverGetTheirServices(): void
+  {
+    $container = self::loadExtension();
+
+    self::assertEquals(new Reference('event_dispatcher'), $container->getDefinition(UrlParameterGenerator::class)->getArgument('$eventDispatcher'));
+    self::assertEquals(new Reference('doctrine.orm.entity_manager'), $container->getDefinition(UrlResolver::class)->getArgument('$entityManager'));
+    self::assertEquals(new Reference(UrlObjectRegistry::class), $container->getDefinition(UrlResolver::class)->getArgument('$urlObjectRegistry'));
+  }
+
   public function testTheStateIsResetBetweenTwoRequests(): void
   {
     $container = self::loadExtension();
