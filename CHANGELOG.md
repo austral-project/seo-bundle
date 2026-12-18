@@ -96,6 +96,7 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Changed
 
+- Admin: `isActive` of a redirection and the status of a URL (`UrlParameterFields::statusField()`, which returns a `SwitcherField`) are `SwitcherField`s of form-bundle instead of `ChoiceField`s with `direction` `vertical` (removed from form-bundle): same choices, colors and rendering
 - **BREAKING** Requires PHP 8.4, Symfony 7.4, Doctrine ORM 3, and the Austral bundles cache, contracts, entity,
   entity-file, http and tools 4.x. seo-bundle no longer depends on http-bundle for the domains, nor on website-bundle.
 - **BREAKING** Every PHP file is in strict mode (`declare(strict_types=1)`).

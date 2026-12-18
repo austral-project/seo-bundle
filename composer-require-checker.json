@@ -35,6 +35,7 @@
     "Austral\\FormBundle\\Field\\TextField",
     "Austral\\FormBundle\\Field\\TextareaField",
     "Austral\\FormBundle\\Field\\UploadField",
+    "Austral\\FormBundle\\Field\\SwitcherField",
     "Austral\\FormBundle\\Layout\\Fieldset",
     "Austral\\FormBundle\\Layout\\Group",
     "Austral\\FormBundle\\Mapper\\FormMapper",

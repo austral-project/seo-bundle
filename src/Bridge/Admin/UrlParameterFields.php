@@ -16,6 +16,7 @@ namespace Austral\SeoBundle\Bridge\Admin;
 use Austral\Contracts\Enum\PublicationStatus;
 use Austral\FormBundle\Field\ChoiceField;
 use Austral\FormBundle\Field\EntityField;
+use Austral\FormBundle\Field\SwitcherField;
 use Austral\FormBundle\Field\SwitchField;
 use Austral\FormBundle\Field\TemplateField;
 use Austral\FormBundle\Field\TextareaField;
@@ -175,11 +176,11 @@ class UrlParameterFields
    * @param string               $name
    * @param array<string, mixed> $options
    *
-   * @return ChoiceField
+   * @return SwitcherField
    */
-  public function statusField(string $name, array $options = []): ChoiceField
+  public function statusField(string $name, array $options = []): SwitcherField
   {
-    return ChoiceField::create($name, [
+    return SwitcherField::create($name, [
       'choices.status.'.PublicationStatus::Unpublished->value => ['value' => PublicationStatus::Unpublished, 'colors' => [
         'backgroundHighlight' => 'var(--color-2-10)',
         'colorChecked' => 'var(--color-2-md)',
@@ -195,7 +196,7 @@ class UrlParameterFields
         'colorChecked' => 'var(--others-info-succes-sg)',
         'colorHover' => 'var(--others-info-succes-sg)',
       ]],
-    ], $options + ['label' => 'fields.status.entitled', 'direction' => ChoiceField::DIRECTION_VERTICAL]);
+    ], $options + ['label' => 'fields.status.entitled']);
   }
 
   /**

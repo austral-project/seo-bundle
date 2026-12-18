@@ -20,8 +20,8 @@ use Austral\AdminBundle\Event\ListAdminEvent;
 use Austral\AdminBundle\Event\QueryAdminEvent;
 use Austral\FilterBundle\Filter\BooleanFilter;
 use Austral\FilterBundle\Filter\SearchFilter;
-use Austral\FormBundle\Field\ChoiceField;
 use Austral\FormBundle\Field\SelectField;
+use Austral\FormBundle\Field\SwitcherField;
 use Austral\FormBundle\Field\SwitchField;
 use Austral\FormBundle\Field\TextField;
 use Austral\FormBundle\Layout\Fieldset;
@@ -103,7 +103,7 @@ class RedirectionAdmin extends Admin
   {
     $mapper = $event->getMapper();
     $mapper->addFieldset('right', false, Fieldset::POSITION_RIGHT)
-      ->add(ChoiceField::create('isActive', [
+      ->add(SwitcherField::create('isActive', [
         'choices.status.no' => ['value' => false, 'colors' => [
           'backgroundHighlight' => 'var(--color-2-10)',
           'colorChecked' => 'var(--color-2-md)',
@@ -114,7 +114,7 @@ class RedirectionAdmin extends Admin
           'colorChecked' => 'var(--others-info-succes-sg)',
           'colorHover' => 'var(--others-info-succes-sg)',
         ]],
-      ], ['direction' => ChoiceField::DIRECTION_VERTICAL]));
+      ]));
 
     $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
       ->add(TextField::create('urlSource', ['required' => true, 'constraints' => [new NotBlank()]]))
