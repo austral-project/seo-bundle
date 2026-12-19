@@ -33,6 +33,7 @@ use Austral\SeoBundle\Context\UrlContextProviderInterface;
 use Austral\SeoBundle\Tests\Fixtures\Admin\Entity\Group;
 use Austral\SeoBundle\Tests\Fixtures\Admin\Entity\Role;
 use Austral\SeoBundle\Tests\Fixtures\Admin\Entity\User;
+use Austral\SeoBundle\Tests\Fixtures\Entity\News;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Password;
 use Austral\SeoBundle\Tests\Fixtures\Entity\PasswordList;
@@ -57,7 +58,8 @@ use Symfony\UX\TwigComponent\TwigComponentBundle;
 
 /**
  * Application of the functional tests of the bridge with admin-bundle: the admin on SQLite, with the modules of
- * seo-bundle and the test module "pages" (objects with a URL); the routes of the pages of the site and of seo-bundle.
+ * seo-bundle and the test modules "pages" and "news" (objects with a URL, "news" after seo in the navigation); the
+ * routes of the pages of the site, of the news and of seo-bundle.
  */
 final class AdminKernel extends Kernel
 {
@@ -66,11 +68,12 @@ final class AdminKernel extends Kernel
   /**
    * AdminKernel constructor
    *
-   * @param string $environment
-   * @param bool   $debug
-   * @param bool   $withUrlModule false: the module of the URLs is disabled by the application
+   * @param string       $environment
+   * @param bool         $debug
+   * @param bool         $withUrlModule false: the module of the URLs is disabled by the application
+   * @param list<string> $languages     Languages of the URLs (a context by language)
    */
-  public function __construct(string $environment, bool $debug, private readonly bool $withUrlModule = true)
+  public function __construct(string $environment, bool $debug, private readonly bool $withUrlModule = true, private readonly array $languages = ['en'])
   {
     parent::__construct($environment, $debug);
   }
@@ -113,7 +116,7 @@ final class AdminKernel extends Kernel
    */
   public function getCacheDir(): string
   {
-    return sys_get_temp_dir().'/austral-seo-admin-tests/cache'.($this->withUrlModule ? '' : '-without-url-module');
+    return sys_get_temp_dir().'/austral-seo-admin-tests/cache'.($this->withUrlModule ? '' : '-without-url-module').(['en'] === $this->languages ? '' : '-'.implode('-', $this->languages));
   }
 
   /**
@@ -154,7 +157,8 @@ final class AdminKernel extends Kernel
         'csrf_protection' => true,
         'form' => true,
         'validation' => ['email_validation_mode' => 'html5'],
-        'translator' => ['default_path' => '%kernel.project_dir%/translations', 'fallbacks' => ['en']],
+        // The translations of the bundle, and those of the test application (the names of its modules)
+        'translator' => ['default_path' => '%kernel.project_dir%/translations', 'paths' => [__DIR__.'/translations'], 'fallbacks' => ['en']],
         'default_locale' => 'en',
         'property_access' => true,
         'router' => ['utf8' => true],
@@ -175,7 +179,7 @@ final class AdminKernel extends Kernel
       ]);
       $container->loadFromExtension('austral_http', ['env' => ['list' => ['prod', 'preprod']]]);
       $container->loadFromExtension('austral_cache', ['enabled' => false]);
-      $container->loadFromExtension('austral_seo', ['languages' => ['en'], 'redirection' => ['allowed_domains' => ['www.partner.test']]]);
+      $container->loadFromExtension('austral_seo', ['languages' => $this->languages, 'redirection' => ['allowed_domains' => ['www.partner.test']]]);
       $container->loadFromExtension('austral_security', [
         'entities' => ['user' => User::class, 'role' => Role::class, 'group' => Group::class],
       ]);
@@ -213,6 +217,13 @@ final class AdminKernel extends Kernel
             'class' => PageAdmin::class,
             'entity_manager' => 'test.entity_manager.page',
           ],
+          // After seo in the navigation (position 520): the order of the classes of the page "SEO optimization"
+          'news' => [
+            'name' => 'News module',
+            'class' => NewsAdmin::class,
+            'entity_manager' => 'test.entity_manager.news',
+            'navigation' => ['position' => 600],
+          ],
         ],
       ]);
 
@@ -222,6 +233,10 @@ final class AdminKernel extends Kernel
         ->setArguments([new Reference('doctrine.orm.entity_manager'), new Reference('event_dispatcher'), Page::class])
         ->setPublic(true);
       $container->register(PageAdmin::class, PageAdmin::class)->addTag('austral.admin');
+      $container->register('test.entity_manager.news', EntityManager::class)
+        ->setArguments([new Reference('doctrine.orm.entity_manager'), new Reference('event_dispatcher'), News::class])
+        ->setPublic(true);
+      $container->register(NewsAdmin::class, NewsAdmin::class)->addTag('austral.admin');
       // The provider of the contexts replaced, as a multi-domain bundle does
       $container->register(AdminUrlContextProvider::class, AdminUrlContextProvider::class)
         ->setArgument('$singleSiteUrlContextProvider', new Reference(SingleSiteUrlContextProvider::class));
@@ -242,7 +257,8 @@ final class AdminKernel extends Kernel
   }
 
   /**
-   * The admin, the routes of seo-bundle, and the pages of the site (website-bundle in an application).
+   * The admin, the routes of seo-bundle, the news (route of their mapping) and the pages of the site (website-bundle in
+   * an application).
    *
    * @param RoutingConfigurator $routes
    *
@@ -252,6 +268,7 @@ final class AdminKernel extends Kernel
   {
     $routes->import('.', 'austral_admin');
     $routes->import(\dirname(__DIR__, 3).'/config/routes.yaml');
+    $routes->add('test_news', '/news/{slug}')->requirements(['slug' => '.+'])->controller([self::class, 'page']);
     $routes->add('austral_website_homepage', '/')->controller([self::class, 'page']);
     $routes->add('austral_website_page', '/{slug}')->requirements(['slug' => '.+'])->controller([self::class, 'page']);
   }

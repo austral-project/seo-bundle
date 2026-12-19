@@ -10,6 +10,31 @@ services:
       $authorizationChecker: '@security.authorization_checker'
       $passwordListClass:    '%austral.entity.password_list.class%'
 
+  ##### Module of the URLs (lists of the objects, page "SEO optimization")
+  Austral\SeoBundle\Bridge\Admin\UrlModuleLocator:
+    arguments:
+      $moduleFactory:     '@austral.admin.module_factory'
+      $moduleRegistry:    '@austral.admin.module_registry'
+      $urlParameterClass: '%austral.entity.url_parameter.class%'
+
+  ##### Form of the page "SEO optimization": one context, one class of object and one page of URLs at a time
+  Austral\SeoBundle\Bridge\Admin\SeoOptimizationForm:
+    arguments:
+      $urlContextProvider:        '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $urlParameterEntityManager: '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'
+      $urlGenerator:              '@Austral\SeoBundle\Routing\UrlGenerator'
+      $urlIndex:                  '@Austral\SeoBundle\Index\UrlIndex'
+      $urlParameterFields:        '@Austral\SeoBundle\Bridge\Admin\UrlParameterFields'
+      $mapperFactory:             '@Austral\FormBundle\Mapper\FormMapperFactory'
+      $formFactory:               '@form.factory'
+      $moduleFactory:             '@austral.admin.module_factory'
+      $moduleRegistry:            '@austral.admin.module_registry'
+      $roleTree:                  '@Austral\AdminBundle\Security\RoleTree'
+      $adminUrls:                 '@austral.admin.url_generator'
+      $translator:                '@translator'
+      $urlParameterClass:         '%austral.entity.url_parameter.class%'
+      $contentLanguages:          '%austral_admin.languages.content%'
+
   Austral\SeoBundle\Bridge\Admin\UrlTree:
     arguments:
       $urlParameterEntityManager: '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'
@@ -22,6 +47,16 @@ services:
       $urlContextProvider: '@Austral\SeoBundle\Context\UrlContextProviderInterface'
       $urlTree:            '@Austral\SeoBundle\Bridge\Admin\UrlTree'
       $urlParameterFields: '@Austral\SeoBundle\Bridge\Admin\UrlParameterFields'
+    tags:
+      - { name: austral.admin }
+
+  Austral\SeoBundle\Bridge\Admin\SeoOptimizationAdmin:
+    arguments:
+      $seoOptimizationForm:       '@Austral\SeoBundle\Bridge\Admin\SeoOptimizationForm'
+      $urlParameterEntityManager: '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'
+      $urlModuleLocator:          '@Austral\SeoBundle\Bridge\Admin\UrlModuleLocator'
+      $formHandler:               '@Austral\FormBundle\Handler\FormHandler'
+      $adminUrls:                 '@austral.admin.url_generator'
     tags:
       - { name: austral.admin }
 
@@ -60,10 +95,8 @@ services:
       $urlContextProvider:        '@Austral\SeoBundle\Context\UrlContextProviderInterface'
       $urlParameterEntityManager: '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'
       $urlParameterFields:        '@Austral\SeoBundle\Bridge\Admin\UrlParameterFields'
-      $moduleFactory:             '@austral.admin.module_factory'
-      $moduleRegistry:            '@austral.admin.module_registry'
+      $urlModuleLocator:          '@Austral\SeoBundle\Bridge\Admin\UrlModuleLocator'
       $adminUrls:                 '@austral.admin.url_generator'
-      $urlParameterClass:         '%austral.entity.url_parameter.class%'
     tags:
       - { name: kernel.event_listener, event: austral.admin.list.configure, method: listConfigure }
       - { name: kernel.event_listener, event: austral.admin.filter.configure, method: filterConfigure }

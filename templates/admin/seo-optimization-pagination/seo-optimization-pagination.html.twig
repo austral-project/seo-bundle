@@ -1,0 +1,19 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Pagination of the page "SEO optimization" (SeoOptimizationForm): Austral:Pagination with a URL by page, as the lists
+ # of list-bundle. Variables: position (top, bottom), current_page, total_pages, urls, previous_url, next_url.
+ #}
+<li class="austral-seo-optimization-pagination">
+  <twig:Austral:Pagination
+    name="seo-optimization-pagination"
+    position="{{ position }}"
+    currentPage="{{ current_page }}"
+    totalPages="{{ total_pages }}"
+    previousUrl="{{ previous_url }}"
+    nextUrl="{{ next_url }}"
+    urls="{{ urls }}"
+  />
+</li>

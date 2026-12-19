@@ -38,11 +38,18 @@ abstract class AdminWebTestCase extends WebTestCase
   protected static bool $withUrlModule = true;
 
   /**
+   * Languages of the URLs of the application: a context by language.
+   *
+   * @var list<string>
+   */
+  protected static array $languages = ['en'];
+
+  /**
    * @param array<string, mixed> $options
    */
   protected static function createKernel(array $options = []): KernelInterface
   {
-    return new AdminKernel('test', false, static::$withUrlModule);
+    return new AdminKernel('test', false, static::$withUrlModule, static::$languages);
   }
 
   protected function setUp(): void
@@ -96,12 +103,13 @@ abstract class AdminWebTestCase extends WebTestCase
   }
 
   /**
-   * The URL of an object, read again from the database.
+   * The URL of an object, read again from the database (of a language, with several languages).
    */
-  protected function urlOf(object $object): ?UrlParameter
+  protected function urlOf(object $object, ?string $language = null): ?UrlParameter
   {
     $this->doctrine()->clear();
-    $url = $this->doctrine()->getRepository(UrlParameter::class)->findOneBy(['objectClass' => $object::class, 'objectId' => $object->getId()]);
+    $criteria = ['objectClass' => $object::class, 'objectId' => $object->getId()] + (null !== $language ? ['language' => $language] : []);
+    $url = $this->doctrine()->getRepository(UrlParameter::class)->findOneBy($criteria);
 
     return $url instanceof UrlParameter ? $url : null;
   }
@@ -120,11 +128,13 @@ abstract class AdminWebTestCase extends WebTestCase
 
   /**
    * FrameworkBundle::boot() registers the ErrorHandler of Symfony as exception handler (without symfony/runtime):
-   * it is removed after the test, PHPUnit fails a test that leaves a handler (risky).
+   * it is removed after the test, PHPUnit fails a test that leaves a handler (risky). The client is released: PHPUnit
+   * keeps every test case until the end of the suite, with its client, kernel and last response.
    */
   protected function tearDown(): void
   {
     parent::tearDown();
+    unset($this->client);
     self::restoreExceptionHandlers();
   }
 

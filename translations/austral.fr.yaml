@@ -8,6 +8,9 @@ pages:
     seoUrl:
       singular:                                 Url
       plural:                                   Urls
+    seoSeo:
+      singular:                                 Optimisation du SEO
+      plural:                                   Optimisation du SEO
     seoRedirection:
       singular:                                 Redirection
       plural:                                   Redirections
@@ -24,6 +27,7 @@ button:
 
 fieldset:
   urlParametersConfiguration:                   Paramètres de la page
+  seoOptimization:                              "SEO - %contextName%"
   urlParametersConfigurationByDomain:           "Paramètres de la page : %domainName%"
   dev:
     config:                                     Configuration développeur
@@ -115,6 +119,18 @@ choices:
   access:
     public:                                     Publique
     protected:                                  Protégée
+
+seoOptimization:
+  empty:                                        "Aucune URL dans ce contexte."
+  selector:
+    contexts:                                   Contextes
+    groups:                                     Types de pages
+  flash:
+    tooManyFields:                              "La page envoie trop de champs pour le serveur (max_input_vars) : rien n'est enregistré. Demandez aux développeurs d'augmenter max_input_vars."
+  tabs:
+    titles:                                     Titres & descriptions
+    urls:                                       Urls
+    google:                                     Résultats Google
 
 protection:
   title:                                        Page protégée

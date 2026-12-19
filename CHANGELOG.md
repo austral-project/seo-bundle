@@ -84,6 +84,25 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
     the toggle right of the module of the URLs (read only otherwise; "URL status" with a single context), a column
     "URL access" (padlock and context of each protected URL), always shown, and a filter on the status;
   - dashboard tiles of the published and other URLs.
+- Admin: page module `seo/seo` "SEO optimization" (`Bridge\Admin\SeoOptimizationAdmin`, form built by
+  `Bridge\Admin\SeoOptimizationForm`, key `optimization`, `GET|POST /austral-admin/seo/seo`), as in 3.1: the titles,
+  the descriptions and the last segments of the paths of the URLs in one form with three tabs ("Titles & descriptions",
+  "Urls", "Google results", preview refreshed while typing); one context, one class of object (in the order of the
+  navigation of the admin) and one page of 100 URLs at a time (`?context=`, `?group=`, `?page=`); padlock of the
+  protected URLs and link to the form of the object; `security_key: seo/url` (`ROLE_SEO_URL` opens the page, the right
+  to edit in the module of the URLs saves it; read only without it, a POST answers 403; 422 for a form with errors);
+  only the URLs sent and changed are saved, in one flush, by the generator (unique path, cascade, 301 redirections);
+  a form cut by `max_input_vars` is refused with a message, nothing saved. Needs the version of admin-bundle with
+  `PageAdminEvent::setStatus()` and the variable `save` of `@AustralAdmin/module/form.html.twig`.
+- Admin: `Bridge\Admin\UrlModuleLocator` (service): `find()` gives the module of the URLs, whatever its path (the first
+  module of the entity of the URLs whose Admin is `UrlParameterAdmin`), `null` when it is disabled.
+- Admin: public methods of `UrlParameterFields`: `pathLastField(array $options = [])`, `seoTitleField()`,
+  `seoDescriptionField()` and `counter(int $max)` (private before), used by `configure()` and the page
+  "SEO optimization".
+- `UrlParameterRepository::countByObjectClass(UrlContext)` (number of URLs of a context by class),
+  `selectByObjectClass(UrlContext, string $objectClass, int $offset, int $limit)` (a page of the URLs of a class, by
+  path) and `selectByIds(UrlContext, string $objectClass, array $ids)` (URLs of a class in a context among ids, by
+  path; `[]` without query).
 - Bridge with elastic-search-bundle 4 (`src/Bridge/ElasticSearch/`): a document by URL, only for the published and
   public URLs, updated when a URL alone changes (status, access, password lists, path, deletion).
 - `Event\TreePageParentEvent` (`austral.seo.tree_page_parent`): dispatched by the generator of the URLs when a
@@ -154,6 +173,9 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
   `austral.admin.class.*` and `austral.admin.modules.entity_seo_bundle.*` are not kept.
 - **BREAKING** The protection of the pages is managed by seo-bundle, for any entity with a URL; it replaces the
   columns `security`, `security_password` and `security_role` of `UrlParameter`.
+- **BREAKING** Admin: the constructor of `Bridge\Admin\Listener\ListListener` takes `UrlModuleLocator $urlModuleLocator`
+  instead of `$moduleFactory`, `$moduleRegistry` and `$urlParameterClass`; only an application that builds this
+  listener itself is concerned.
 - `austral_seo.nb_characters.ref_title` and `ref_description` are integers (at least 1).
 - The bridges are loaded from the registered bundles, not from `config/bundles.php` of the application.
 
@@ -174,6 +196,11 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 - The messages of `AllowedDomain` are translated (they were in French, written in the code).
 - Open redirection: a destination with `\`, a control character or `@` in its authority, or without `http(s)://`, is
   no longer accepted (only `parse_url()` was used, and only on `http(s)://` values).
+- A page and its sub-page whose last segments change in the same flush: the path of the sub-page keeps its new
+  segment (`DoctrineListener` makes the deepest URLs again first; the sub-page was moved by its parent with its old
+  segment), and no redirection is created from a path that the sub-page only had in memory during the flush
+  (`RedirectionGenerator`): `services/contact` gives `expertises/write-us` with the redirections `services` →
+  `expertises` and `services/contact` → `expertises/write-us`, and none from `services/write-us`.
 
 ### Removed
 

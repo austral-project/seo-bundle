@@ -3,29 +3,44 @@
  #
  # (c) Austral <support@austral.dev>
  #
- # Preview of the result of Google of a URL in its form (UrlParameterFields), as in 3.1: the path, the title and the
- # description, refreshed while they are typed (component refresh-value of design-bundle:
- # assets/components/form/fields/input/refresh-value.js, data-refresh-value-by and data-default-value). Variable:
- # form (the form of the URL, its value is the UrlParameter). The values are escaped before the components (Text
- # does not escape).
+ # Preview of the result of Google of a URL in its form (UrlParameterFields) and in the page "SEO optimization"
+ # (SeoOptimizationForm), as in 3.1: the path, the title and the description, refreshed while they are typed
+ # (component refresh-value of design-bundle: assets/components/form/fields/input/refresh-value.js,
+ # data-refresh-value-by and data-default-value). A field is the one of the form of the URL, else the one given by
+ # refresh_ids (page "SEO optimization": the fields are in the other tabs); without field, the value saved is shown.
+ # Variables: form (the form of the URL, its value is the UrlParameter), refresh_ids (optional: ids of the fields by id
+ # of URL, then by name of field). The values are escaped before the components (Text does not escape).
  #}
 {%- set urlParameter = form.vars.value -%}
 {%- set pathLast = urlParameter.pathLast|default('') -%}
 {%- set path = urlParameter.path|default('') -%}
 {%- set basePath = '/' ~ (pathLast != '' and path ends with pathLast ? path|slice(0, path|length - pathLast|length) : (path != '' ? path ~ '/' : '')) -%}
 {%- set titleDefault = 'fields.seoTitle.entitled'|trans({}, 'austral') -%}
+{#- Ids of the fields refreshing the preview: the fields of the form of the URL first -#}
+{%- set ids = (refresh_ids ?? {})[urlParameter.id] ?? {} -%}
+{%- for name in ['pathLast', 'seoTitle', 'seoDescription'] -%}
+  {%- if form[name] is defined -%}
+    {%- set ids = ids|merge({(name): form[name].vars.id}) -%}
+  {%- endif -%}
+{%- endfor -%}
 <twig:Austral:Card title="{{ 'fields.googleVisualisation.entitled'|trans({}, 'austral') }}">
   <twig:block name="content">
     <twig:Austral:Picto name="austral-picto/search" size="sm"/>
     <twig:Austral:Text size="sm" value="{{ basePath|e }}"/>
-    {%- if form.pathLast is defined %}
-      <twig:Austral:Text size="sm" value="{{ pathLast|e }}" data-refresh-value-by="#{{ form.pathLast.vars.id }}" data-default-value=""/>
+    {%- if ids.pathLast is defined %}
+      <twig:Austral:Text size="sm" value="{{ pathLast|e }}" data-refresh-value-by="#{{ ids.pathLast }}" data-default-value=""/>
+    {%- else %}
+      <twig:Austral:Text size="sm" value="{{ pathLast|e }}"/>
     {%- endif %}
-    {%- if form.seoTitle is defined %}
-      <twig:Austral:Text isHeadline="{{ true }}" value="{{ (urlParameter.seoTitle ?: urlParameter.name ?: titleDefault)|e }}" data-refresh-value-by="#{{ form.seoTitle.vars.id }}" data-default-value="{{ urlParameter.name ?: titleDefault }}"/>
+    {%- if ids.seoTitle is defined %}
+      <twig:Austral:Text isHeadline="{{ true }}" value="{{ (urlParameter.seoTitle ?: urlParameter.name ?: titleDefault)|e }}" data-refresh-value-by="#{{ ids.seoTitle }}" data-default-value="{{ urlParameter.name ?: titleDefault }}"/>
+    {%- else %}
+      <twig:Austral:Text isHeadline="{{ true }}" value="{{ (urlParameter.seoTitle ?: urlParameter.name ?: titleDefault)|e }}"/>
     {%- endif %}
-    {%- if form.seoDescription is defined %}
-      <twig:Austral:Text value="{{ urlParameter.seoDescription|default('')|e }}" data-refresh-value-by="#{{ form.seoDescription.vars.id }}" data-default-value=""/>
+    {%- if ids.seoDescription is defined %}
+      <twig:Austral:Text value="{{ urlParameter.seoDescription|default('')|e }}" data-refresh-value-by="#{{ ids.seoDescription }}" data-default-value=""/>
+    {%- else %}
+      <twig:Austral:Text value="{{ urlParameter.seoDescription|default('')|e }}"/>
     {%- endif %}
   </twig:block>
 </twig:Austral:Card>

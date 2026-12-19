@@ -16,10 +16,12 @@ namespace Austral\SeoBundle\Tests\Listener;
 use Austral\SeoBundle\Listener\DoctrineListener;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Document;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
+use Austral\SeoBundle\Tests\Fixtures\Entity\UrlParameter;
 use Austral\SeoBundle\Tests\Fixtures\SeoKit;
 use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Event\PostFlushEventArgs;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -39,6 +41,52 @@ final class DoctrineListenerTest extends TestCase
 
     self::assertInstanceOf(Page::class, $page);
     self::assertSame('about', $page->getUrlParameter()?->path);
+  }
+
+  /**
+   * @return iterable<string, array{bool}>
+   */
+  public static function loadingOrders(): iterable
+  {
+    yield 'parent loaded first' => [true];
+    yield 'child loaded first' => [false];
+  }
+
+  /**
+   * The last segments of a page and of its sub-page changed in the same flush (page "SEO optimization"): each URL gets
+   * its new segment under the new path of its parent, whatever the order of the URLs in the flush, and exactly the
+   * redirections of the two paths saved.
+   */
+  #[DataProvider('loadingOrders')]
+  public function testAPageAndItsSubPageRenamedInTheSameFlush(bool $parentFirst): void
+  {
+    $kit = new SeoKit();
+    $services = $kit->page('Services');
+    $contact = $kit->page('Contact', $services);
+    $kit->save();
+    $servicesId = (string) $kit->url($services)?->getId();
+    $contactId = (string) $kit->url($contact)?->getId();
+    $kit->doctrine->clear();
+    $repository = $kit->doctrine->getRepository(UrlParameter::class);
+    $ids = $parentFirst ? [$servicesId, $contactId] : [$contactId, $servicesId];
+    $urls = [];
+    foreach ($ids as $id)
+    {
+      $url = $repository->find($id);
+      self::assertInstanceOf(UrlParameter::class, $url);
+      $urls[$id] = $url;
+    }
+
+    $urls[$servicesId]->setPathLast('expertises');
+    $urls[$contactId]->setPathLast('write-us');
+    $kit->save();
+
+    $child = $kit->url($contact);
+    self::assertSame('expertises', $kit->url($services)?->getPath());
+    self::assertSame('expertises/write-us', $child?->getPath());
+    self::assertSame('write-us', $child->getPathLast());
+    // The paths saved only: none from "services/write-us", a path the sub-page only had during the flush
+    self::assertSame(['services => expertises', 'services/contact => expertises/write-us'], $kit->redirections(null, false));
   }
 
   /**

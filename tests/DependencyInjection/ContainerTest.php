@@ -17,6 +17,7 @@ use Austral\AdminBundle\DependencyInjection\AustralAdminExtension;
 use Austral\AdminBundle\Module\ModuleFactory;
 use Austral\AdminBundle\Module\ModuleRegistry;
 use Austral\AdminBundle\Routing\AdminUrlGenerator;
+use Austral\AdminBundle\Security\RoleTree;
 use Austral\CacheBundle\AustralCacheBundle;
 use Austral\CacheBundle\DependencyInjection\AustralCacheExtension;
 use Austral\Contracts\Link\LinkResolverInterface;
@@ -26,6 +27,8 @@ use Austral\EntityBundle\Event\EntityManagerEvent;
 use Austral\EntityBundle\Event\EntityMappingEvent;
 use Austral\EntityBundle\Mapping\Mapping;
 use Austral\EntityFileBundle\File\Link\Generator;
+use Austral\FormBundle\Handler\FormHandler;
+use Austral\FormBundle\Mapper\FormMapperFactory;
 use Austral\HttpBundle\Configuration\HttpConfiguration;
 use Austral\HttpBundle\Services\HttpRequest;
 use Austral\SeoBundle\AustralSeoBundle;
@@ -34,6 +37,9 @@ use Austral\SeoBundle\Bridge\Admin\Listener\FormListener;
 use Austral\SeoBundle\Bridge\Admin\Listener\ListListener;
 use Austral\SeoBundle\Bridge\Admin\PasswordListAdmin;
 use Austral\SeoBundle\Bridge\Admin\RedirectionAdmin;
+use Austral\SeoBundle\Bridge\Admin\SeoOptimizationAdmin;
+use Austral\SeoBundle\Bridge\Admin\SeoOptimizationForm;
+use Austral\SeoBundle\Bridge\Admin\UrlModuleLocator;
 use Austral\SeoBundle\Bridge\Admin\UrlParameterAdmin;
 use Austral\SeoBundle\Bridge\Admin\UrlParameterFields;
 use Austral\SeoBundle\Bridge\Admin\UrlTree;
@@ -103,12 +109,14 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\Form\FormFactory;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+use Symfony\Component\Translation\Translator;
 use Symfony\Contracts\Cache\TagAwareCacheInterface;
 use Twig\Environment;
 
@@ -147,6 +155,11 @@ final class ContainerTest extends TestCase
     'austral.admin.module_factory' => ModuleFactory::class,
     'austral.admin.module_registry' => ModuleRegistry::class,
     'austral.admin.url_generator' => AdminUrlGenerator::class,
+    RoleTree::class => RoleTree::class,
+    FormMapperFactory::class => FormMapperFactory::class,
+    FormHandler::class => FormHandler::class,
+    'form.factory' => FormFactory::class,
+    'translator' => Translator::class,
   ];
 
   /**
@@ -726,7 +739,7 @@ final class ContainerTest extends TestCase
     ];
     if (\in_array(self::ADMIN_BUNDLE, $bundles, true))
     {
-      array_push($services, UrlParameterFields::class, UrlTree::class, UrlParameterAdmin::class, RedirectionAdmin::class, PasswordListAdmin::class, FormListener::class, ListListener::class, DashboardListener::class);
+      array_push($services, UrlParameterFields::class, UrlModuleLocator::class, SeoOptimizationForm::class, UrlTree::class, UrlParameterAdmin::class, SeoOptimizationAdmin::class, RedirectionAdmin::class, PasswordListAdmin::class, FormListener::class, ListListener::class, DashboardListener::class);
     }
     if (\in_array(self::ELASTIC_SEARCH_BUNDLE, $bundles, true))
     {
@@ -780,6 +793,8 @@ final class ContainerTest extends TestCase
     if (\in_array(self::ADMIN_BUNDLE, $bundles, true))
     {
       $syntheticServices += self::ADMIN_SERVICES;
+      // The languages of the content of the admin (link "edit" of the page "SEO optimization")
+      $container->setParameter('austral_admin.languages.content', []);
     }
     if ($optionalServices)
     {

@@ -24,7 +24,9 @@ use Symfony\Contracts\Service\ResetInterface;
  * Austral Redirection Generator.
  *
  * The automatic redirections (austral_seo.redirection.auto), always in the context of the URL (domain + language):
- * - a path changes: "old → new" is created (or the redirection of the old path is reused);
+ * - a path changes: "old → new" is created (or the redirection of the old path is reused), only from a path saved
+ *   before the flush: a URL moved twice in the same flush (its last segment, then the path of its parent) gets no
+ *   redirection from the path it only had in memory;
  * - the redirections "X → old" become "X → new" (no chain of redirections);
  * - an active redirection whose source is the new path is disabled (it is a page again);
  * - never "A → A".
@@ -43,6 +45,11 @@ class RedirectionGenerator implements ResetInterface
    * @var array<string, RedirectionInterface<T>> redirections created or changed, by id
    */
   private array $changes = [];
+
+  /**
+   * @var array<string, string> path taken in memory by a URL since the last reset, by id of URL (never saved yet)
+   */
+  private array $movedPaths = [];
 
   /**
    * RedirectionGenerator constructor
@@ -98,6 +105,14 @@ class RedirectionGenerator implements ResetInterface
         $redirection->setUrlDestination($newPath);
         $this->keep($redirection);
       }
+    }
+
+    // The old path was only taken in memory in this flush: no redirection from it
+    $fromMemory = ($this->movedPaths[$urlParameter->getId()] ?? null) === $oldPath;
+    $this->movedPaths[$urlParameter->getId()] = $newPath;
+    if ($fromMemory)
+    {
+      return;
     }
 
     // old → new: the redirection of the old path is reused, the other ones of this source are disabled
@@ -194,6 +209,7 @@ class RedirectionGenerator implements ResetInterface
   public function reset(): void
   {
     $this->changes = [];
+    $this->movedPaths = [];
   }
 
   /**

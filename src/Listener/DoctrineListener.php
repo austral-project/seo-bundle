@@ -33,10 +33,11 @@ use Symfony\Contracts\Service\ResetInterface;
  *
  * - postLoad: an object with UrlParameterTrait gets the loader of its URLs (UrlIndex), nothing is read or created;
  * - onFlush: the URLs of the objects inserted, updated (or whose translation is) and deleted are generated
- *   (UrlParameterGenerator), the paths of the URLs whose last segment changed are made again, and the URLs and the
- *   redirections created or changed are added to the flush; when the domain of an object changed (domainId or
- *   domainIds in the changeset of the object, or of its master for a translation), the generator is told so, and
- *   deletes the URLs of the contexts the object does not have any more (only then);
+ *   (UrlParameterGenerator), the paths of the URLs whose last segment changed are made again (the deepest first: their
+ *   parents then move them), and the URLs and the redirections created or changed are added to the flush; when the
+ *   domain of an object changed (domainId or domainIds in the changeset of the object, or of its master for a
+ *   translation), the generator is told so, and deletes the URLs of the contexts the object does not have any more
+ *   (only then);
  * - the index of the URLs is invalidated when a URL or a password list changed: at the end of onFlush (the
  *   listeners of the flush read the new values) and again in postFlush (an index read during the flush is dropped);
  *   the generator forgets the work of the flush in postFlush (every flush is handled, not only the first one).
@@ -128,6 +129,9 @@ class DoctrineListener implements ResetInterface
       }
     }
 
+    // The deepest URLs first: a URL whose last segment changed is made again before its parent, whose cascade then
+    // moves it (made after its parent, it would be moved with its old segment and not made again)
+    usort($urlParameters, static fn (UrlParameterInterface $a, UrlParameterInterface $b): int => substr_count($b->getPath(), '/') <=> substr_count($a->getPath(), '/'));
     foreach ($urlParameters as $urlParameter)
     {
       // A new URL prepared by the form of its object, whose object did not change

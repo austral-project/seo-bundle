@@ -256,6 +256,84 @@ final class RedirectionGeneratorTest extends TestCase
   }
 
   /**
+   * A path the URL only had in memory (a sub-page made again, then moved by the cascade of its parent in the same
+   * flush): the redirections to it go to the new path, none is created from it.
+   */
+  public function testNoRedirectionFromAPathOnlyTakenInMemory(): void
+  {
+    $kit = new SeoKit();
+    $url = $this->urlOfAPage($kit, 'Contact');
+
+    $kit->redirectionGenerator->onPathChange($url, 'a/b', 'a/c');
+    $kit->redirectionGenerator->onPathChange($url, 'a/c', 'x/c');
+
+    self::assertSame(['a/b => x/c'], self::activeChanges($kit));
+  }
+
+  /**
+   * After reset() (the end of a flush), the path of the URL is a path saved: it is redirected.
+   */
+  public function testAPathSavedIsRedirectedAfterReset(): void
+  {
+    $kit = new SeoKit();
+    $url = $this->urlOfAPage($kit, 'Contact');
+    $kit->redirectionGenerator->onPathChange($url, 'a/b', 'x/c');
+    $kit->redirectionGenerator->reset();
+
+    $kit->redirectionGenerator->onPathChange($url, 'x/c', 'y/c');
+
+    self::assertSame(['x/c => y/c'], self::activeChanges($kit));
+  }
+
+  /**
+   * The paths taken in memory are kept by URL: the path another URL only had in memory is redirected.
+   */
+  public function testThePathsInMemoryAreKeptByUrl(): void
+  {
+    $kit = new SeoKit();
+    $first = $this->urlOfAPage($kit, 'First');
+    $second = $this->urlOfAPage($kit, 'Second');
+
+    $kit->redirectionGenerator->onPathChange($first, 'a/b', 'm/1');
+    $kit->redirectionGenerator->onPathChange($second, 'm/1', 'm/2');
+
+    self::assertSame(['a/b => m/2', 'm/1 => m/2'], self::activeChanges($kit));
+  }
+
+  /**
+   * The URL of a page saved.
+   */
+  private function urlOfAPage(SeoKit $kit, string $name): UrlParameter
+  {
+    $page = $kit->page($name);
+    $kit->save();
+    $url = $kit->url($page);
+    self::assertInstanceOf(UrlParameter::class, $url);
+
+    return $url;
+  }
+
+  /**
+   * The active redirections created or changed since the last reset, "source => destination", sorted.
+   *
+   * @return list<string>
+   */
+  private static function activeChanges(SeoKit $kit): array
+  {
+    $lines = [];
+    foreach ($kit->redirectionGenerator->getChanges() as $redirection)
+    {
+      if ($redirection->getIsActive())
+      {
+        $lines[] = "{$redirection->getUrlSource()} => {$redirection->getUrlDestination()}";
+      }
+    }
+    sort($lines);
+
+    return $lines;
+  }
+
+  /**
    * Changes the last segment of the URL of a page (module of the URLs) and saves it.
    */
   private function rename(SeoKit $kit, Page $page, string $pathLast, ?UrlContext $context = null): void

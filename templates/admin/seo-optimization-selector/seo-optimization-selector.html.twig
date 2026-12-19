@@ -1,0 +1,37 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Choice of the context (when there are several) and of the class of object of the page "SEO optimization"
+ # (SeoOptimizationForm): links in buttons of design-bundle, the current one in its current state (a span without URL,
+ # aria-current, as the choices of list/blocks.html.twig), the number of URLs of each class beside its name.
+ # Variables: contexts (label, url, current), groups (label: a translation key or a name, count, url, current).
+ #}
+{%- trans_default_domain 'austral' -%}
+<li class="austral-seo-optimization-selector">
+  {%- if contexts is not empty %}
+    <nav aria-label="{{ 'seoOptimization.selector.contexts'|trans({}, 'austral') }}" data-seo-optimization-contexts="">
+      <twig:Austral:Buttons>
+        <twig:block name="buttons">
+          {%- for context in contexts %}
+            <twig:Austral:Button {{ ...(context.current ? {'aria-current': 'page'} : {href: context.url}) }} entitled="{{ context.label }}" isCurrent="{{ context.current }}" theme="ghost" size="sm"/>
+          {%- endfor %}
+        </twig:block>
+      </twig:Austral:Buttons>
+    </nav>
+  {%- endif %}
+  {%- if groups is empty %}
+    <twig:Austral:Text value="{{ 'seoOptimization.empty'|trans({}, 'austral')|e }}"/>
+  {%- else %}
+    <nav aria-label="{{ 'seoOptimization.selector.groups'|trans({}, 'austral') }}" data-seo-optimization-groups="">
+      <twig:Austral:Buttons>
+        <twig:block name="buttons">
+          {%- for group in groups %}
+            <twig:Austral:Button {{ ...(group.current ? {'aria-current': 'page'} : {href: group.url}) }} entitled="{{ group.label|trans({}, 'austral') }}" additional="{{ group.count }}" isCurrent="{{ group.current }}" theme="ghost" size="sm"/>
+          {%- endfor %}
+        </twig:block>
+      </twig:Austral:Buttons>
+    </nav>
+  {%- endif %}
+</li>

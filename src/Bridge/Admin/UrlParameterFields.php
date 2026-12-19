@@ -40,7 +40,8 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
  * Google, last segment of the path, title and description with the counter of their characters), the search engines
  * (index, follow, sitemap, canonical), the sharing on the social networks and the protection (access, password
  * lists: changed only with the role ROLE_SEO_PROTECTION or ROLE_ROOT, read only otherwise). Used by the form of the
- * module of the URLs and by the SEO of the forms of the objects with a URL (FormListener).
+ * module of the URLs, by the SEO of the forms of the objects with a URL (FormListener) and by the page "SEO
+ * optimization" (SeoOptimizationForm).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -105,15 +106,9 @@ class UrlParameterFields
       $seo->add($this->statusField('status', ['required' => true]));
     }
     $seo->add(TemplateField::create('googleVisualisation', self::TEMPLATE_GOOGLE_PREVIEW))
-      ->add(TextField::create('pathLast', ['attr' => ['autocomplete' => 'off'], 'auto_constraints' => false, 'form_options' => ['empty_data' => '']]))
-      ->add(TextField::create('seoTitle', [
-        'attr' => ['autocomplete' => 'off'],
-        'after' => $this->counter((int) $this->seoConfiguration->get('nb_characters.ref_title', 70)),
-      ]))
-      ->add(TextareaField::create('seoDescription', TextareaField::HEIGHT_AUTO, [
-        'attr' => ['autocomplete' => 'off'],
-        'after' => $this->counter((int) $this->seoConfiguration->get('nb_characters.ref_description', 150)),
-      ]));
+      ->add($this->pathLastField())
+      ->add($this->seoTitleField())
+      ->add($this->seoDescriptionField());
 
     $fieldset->addGroup('robots', 'groups.robots')
       ->setDirection(Group::DIRECTION_COLUMN)
@@ -156,6 +151,47 @@ class UrlParameterFields
         'query_builder' => static fn (EntityRepository $repository): QueryBuilder => $repository->createQueryBuilder('root')->orderBy('root.name', 'ASC'),
         'form_options' => ['by_reference' => false, 'disabled' => $readOnly],
       ]));
+  }
+
+  /**
+   * pathLastField
+   * The last segment of the path of a URL.
+   *
+   * @param array<string, mixed> $options Options added to the field (e.g. the slot "before")
+   *
+   * @return TextField
+   */
+  public function pathLastField(array $options = []): TextField
+  {
+    return TextField::create('pathLast', $options + ['attr' => ['autocomplete' => 'off'], 'auto_constraints' => false, 'form_options' => ['empty_data' => '']]);
+  }
+
+  /**
+   * seoTitleField
+   * The browser title of a URL, with the counter of its characters (nb_characters.ref_title).
+   *
+   * @return TextField
+   */
+  public function seoTitleField(): TextField
+  {
+    return TextField::create('seoTitle', [
+      'attr' => ['autocomplete' => 'off'],
+      'after' => $this->counter((int) $this->seoConfiguration->get('nb_characters.ref_title', 70)),
+    ]);
+  }
+
+  /**
+   * seoDescriptionField
+   * The description of a URL, with the counter of its characters (nb_characters.ref_description).
+   *
+   * @return TextareaField
+   */
+  public function seoDescriptionField(): TextareaField
+  {
+    return TextareaField::create('seoDescription', TextareaField::HEIGHT_AUTO, [
+      'attr' => ['autocomplete' => 'off'],
+      'after' => $this->counter((int) $this->seoConfiguration->get('nb_characters.ref_description', 150)),
+    ]);
   }
 
   /**
@@ -225,7 +261,7 @@ class UrlParameterFields
    *
    * @return array{template: string, parameters: array<string, int>}
    */
-  private function counter(int $max): array
+  public function counter(int $max): array
   {
     return ['template' => self::TEMPLATE_COUNTER, 'parameters' => ['max' => $max]];
   }

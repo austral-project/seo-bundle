@@ -232,6 +232,87 @@ class UrlParameterRepository extends EntityRepository
   }
 
   /**
+   * countByObjectClass
+   * The number of URLs of a context by class of object (page "SEO optimization").
+   *
+   * @param UrlContext $context
+   *
+   * @return array<string, int>
+   */
+  public function countByObjectClass(UrlContext $context): array
+  {
+    $queryBuilder = $this->createQueryBuilder('root')
+      ->select('root.objectClass AS objectClass, COUNT(root.id) AS total')
+      ->groupBy('root.objectClass');
+    $this->contextCondition($queryBuilder, 'root', $context);
+    $counts = [];
+    foreach ($queryBuilder->getQuery()->getArrayResult() as $row)
+    {
+      $counts[(string) $row['objectClass']] = (int) $row['total'];
+    }
+
+    return $counts;
+  }
+
+  /**
+   * selectByObjectClass
+   * A page of the URLs of a class of object in a context, by path (page "SEO optimization").
+   *
+   * @param UrlContext $context
+   * @param string     $objectClass
+   * @param int        $offset
+   * @param int        $limit
+   *
+   * @return list<UrlParameterInterface<T>>
+   */
+  public function selectByObjectClass(UrlContext $context, string $objectClass, int $offset, int $limit): array
+  {
+    $queryBuilder = $this->createQueryBuilder('root')
+      ->andWhere('root.objectClass = :objectClass')
+      ->setParameter('objectClass', $objectClass)
+      ->orderBy('root.path', 'ASC')
+      ->setFirstResult($offset)
+      ->setMaxResults($limit);
+    $this->contextCondition($queryBuilder, 'root', $context);
+
+    /** @var list<UrlParameterInterface<T>> $objects */
+    $objects = $queryBuilder->getQuery()->getResult();
+
+    return $objects;
+  }
+
+  /**
+   * selectByIds
+   * URLs of a class of object in a context among identifiers, by path (form sent by the page "SEO optimization": an
+   * identifier of another context or class, or unknown, gives nothing).
+   *
+   * @param UrlContext   $context
+   * @param string       $objectClass
+   * @param list<string> $ids
+   *
+   * @return list<UrlParameterInterface<T>>
+   */
+  public function selectByIds(UrlContext $context, string $objectClass, array $ids): array
+  {
+    if ([] === $ids)
+    {
+      return [];
+    }
+    $queryBuilder = $this->createQueryBuilder('root')
+      ->andWhere('root.objectClass = :objectClass')
+      ->andWhere('root.id IN (:ids)')
+      ->setParameter('objectClass', $objectClass)
+      ->setParameter('ids', $ids)
+      ->orderBy('root.path', 'ASC');
+    $this->contextCondition($queryBuilder, 'root', $context);
+
+    /** @var list<UrlParameterInterface<T>> $objects */
+    $objects = $queryBuilder->getQuery()->getResult();
+
+    return $objects;
+  }
+
+  /**
    * selectSitemapRows
    * The URLs of a context for the sitemap: published, indexed and in the sitemap (the protection is checked with the
    * index, it is inherited).

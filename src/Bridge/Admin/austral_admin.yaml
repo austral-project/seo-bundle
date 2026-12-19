@@ -28,6 +28,19 @@ austral_admin:
           entity_manager:         austral.entity_manager.url_parameter
           translate:              female_c
           disabledActions:        [ create, duplicate, delete, truncate ]
+        # Page module of the SEO optimization of the 3.1 (/seo/seo): the titles, descriptions and last segments of the
+        # paths of every URL, by context. It has the roles of the module of the URLs (security_key: the path of this
+        # module, change it with it): its role opens the page, its role "_EDIT" saves it.
+        optimization:
+          name:                   Seo optimization
+          picto:                  austral-picto/search
+          pictoTile:              target
+          route:                  seo
+          class:                  Austral\SeoBundle\Bridge\Admin\SeoOptimizationAdmin
+          translate:              female_c
+          security_key:           seo/url
+          actions:
+            index:                index
         redirection:
           name:                   Redirection
           picto:                  austral-picto/repeat

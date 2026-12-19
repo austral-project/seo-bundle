@@ -1,0 +1,34 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Information of a URL in a row of the page "SEO optimization" (SeoOptimizationForm): its status, its name, the lock
+ # of a protected URL (its access inherited, from the index of the URLs; the picto of the column of the access of the
+ # lists, url-access-column), its absolute URL and the link to the form of its object (else of the URL in the module of
+ # the URLs, else none). Variables: form (the form of the URL, its value is the UrlParameter), rows (by id of URL: url,
+ # edit_url, protected).
+ # The values are escaped before the components (Title and Text do not escape).
+ #}
+{%- set urlParameter = form.vars.value -%}
+{%- set links = rows[urlParameter.id] ?? {} -%}
+{%- set status = urlParameter.status.value -%}
+{%- set status_colors = {published: 'success', draft: 'warning'} -%}
+{%- set edit_label = 'actions.edit'|trans({}, 'austral') -%}
+{%- set protected = links.protected ?? false -%}
+<li class="austral-seo-optimization-row" data-url-parameter="{{ urlParameter.id }}" data-url-access="{{ protected ? 'protected' : 'public' }}">
+  <twig:Austral:Status status="{{ status_colors[status] ?? 'neutral' }}" value="{{ ('choices.status.' ~ status)|trans({}, 'austral') }}"/>
+  {%- if protected %}
+    {%- set protected_label = 'choices.access.protected'|trans({}, 'austral') %}
+    <twig:Austral:Picto name="austral-picto/lock" size="sm" role="img" aria-label="{{ protected_label }}" title="{{ protected_label }}"/>
+  {%- endif %}
+  <twig:Austral:Title htmlTag="h3" size="sm" value="{{ (urlParameter.name ?: urlParameter.path)|e }}"/>
+  {%- if links.url ?? null %}
+    <twig:Austral:Text size="sm" value="{{ links.url|e }}"/>
+  {%- endif %}
+  {%- if links.edit_url ?? null %}
+    <twig:Austral:Button href="{{ links.edit_url }}" isInternal="{{ false }}" target="_blank" entitled="{{ edit_label }}" title="{{ 'actions.new_window'|trans({'%label%': edit_label}, 'austral') }}" theme="ghost" size="sm">
+      <twig:block name="picto"><twig:Austral:Picto name="austral-picto/corner-forward"/></twig:block>
+    </twig:Austral:Button>
+  {%- endif %}
+</li>

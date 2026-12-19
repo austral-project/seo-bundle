@@ -1,0 +1,14 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Path of the parent of a URL before the field of its last segment (slot "before" of the field pathLast of the page
+ # "SEO optimization", SeoOptimizationForm), read only: "services/" for "services/contact", nothing at the root.
+ # Variables: form (the field, its parent is the form of the URL), prefixes (paths of the parents by id of URL, as
+ # saved). The value is escaped before the component (Text does not escape).
+ #}
+{%- set prefix = prefixes[form.parent.vars.value.id] ?? '' -%}
+{%- if prefix != '' -%}
+  <twig:Austral:Text size="sm" value="{{ prefix|e }}" data-path-prefix=""/>
+{%- endif -%}

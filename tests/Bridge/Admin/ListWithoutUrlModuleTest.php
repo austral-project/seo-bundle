@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace Austral\SeoBundle\Tests\Bridge\Admin;
 
+use Austral\SeoBundle\Bridge\Admin\UrlModuleLocator;
+
 /**
  * The module of the URLs disabled by the application: the status of the URLs is shown, read only, in the lists of the
  * objects.
@@ -37,5 +39,16 @@ final class ListWithoutUrlModuleTest extends AdminWebTestCase
     // No route of the admin for the module: the path goes to the pages of the site of the test application
     $this->client->request('GET', '/austral-admin/seo/url');
     self::assertSame('page', $this->client->getResponse()->getContent(), 'The module of the URLs is disabled.');
+  }
+
+  /**
+   * No module of the URLs for UrlModuleLocator.
+   */
+  public function testTheModuleOfTheUrlsIsNotFound(): void
+  {
+    $locator = static::getContainer()->get(UrlModuleLocator::class);
+    self::assertInstanceOf(UrlModuleLocator::class, $locator);
+
+    self::assertNull($locator->find());
   }
 }

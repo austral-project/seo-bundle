@@ -461,6 +461,7 @@ When admin-bundle 4 is installed, the bridge `src/Bridge/Admin/` adds the module
 | Module | Path | Content |
 |--------|------|---------|
 | `seo/url` | `/austral-admin/seo/url` | The tree of the URLs, a section by context (a flat list when filtered); the form of a URL. No creation, copy or deletion: the URLs follow their objects |
+| `seo/seo` | `/austral-admin/seo/seo` | The page "SEO optimization": the titles, descriptions and paths of the URLs in one form (see [SEO optimization page](#seo-optimization-page)) |
 | `seo/redirection` | `/austral-admin/seo/redirection` | The redirections of a context, to a path of the site or to an absolute URL of `redirection.allowed_domains` |
 | `seo/password-list` | `/austral-admin/seo/password-list` | The password lists of the protected URLs (passwords saved hashed) |
 
@@ -484,6 +485,41 @@ austral_admin:
       children:
         passwordList: { enabled: false }
 ```
+
+#### SEO optimization page
+
+The page module `seo/seo` (key `optimization` in the configuration, `Bridge\Admin\SeoOptimizationAdmin`), the page
+"SEO optimization" of 3.1, changes the SEO of many URLs without opening the form of each object: their titles, their
+descriptions and the last segments of their paths. It needs the version of admin-bundle with
+`PageAdminEvent::setStatus()` and the variable `save` of `@AustralAdmin/module/form.html.twig`.
+
+- **Three tabs, one form.** The tabs show the same URLs and are saved by one button "Save": "Titles & descriptions"
+  (`seoTitle` and `seoDescription`, with the counter of `nb_characters`), "Urls" (`pathLast`, after the path of the
+  parent) and "Google results" (the preview of each URL, refreshed while the fields of the other tabs are typed).
+  Nothing is lost when the tab changes.
+- **One context, one group and 100 URLs at a time.** The query parameters `context` (key of the context, buttons only
+  when the site has several contexts), `group` (a class of object, buttons with the number of URLs of each class) and
+  `page` (100 URLs by page, `SeoOptimizationForm::PER_PAGE`, pagination at the top and at the bottom) choose the URLs
+  shown. An unknown value gives the default one: the current context (else the first one), the first group, the first
+  page. The groups follow the order of the navigation of the admin (a class without module at the end); a group is
+  named by the translation `pages.names.<key>.plural` of its module, else by the name of the module, else by the
+  short name of the class.
+- **Rows.** Each URL shows its status, its name, a padlock when it is protected (also by a parent), its absolute URL
+  and a button "Edit" (new window) to the form of its object: the first module of its class without variants where the
+  user can edit (with the language of the URL when it is a language of the content of the admin), else the form of the
+  URL in `seo/url` when the user can edit there, else no button.
+- **Rights.** The module has `security_key: seo/url`, the roles of the module of the URLs: `ROLE_SEO_URL` opens the
+  page; a save needs the right to edit in the module of the URLs (`ROLE_SEO_URL_EDIT`). Without it, or when the module
+  of the URLs is disabled, the fields are read only, there is no button "Save" and a POST is refused (403). An
+  application that changes the route of the module of the URLs changes `security_key` with it.
+- **Save.** Only the URLs sent are loaded (by id, of the context and of the group shown, 100 at most): a URL deleted in
+  the meantime, or of another context or class, is ignored. The URLs whose title, description or last segment changed
+  are saved in one flush, by the generator as in the form of a URL: the last segment is made unique in the context
+  (`-2`, `-3`...), the URLs under it follow, and with `redirection.auto` a 301 redirection is created from the old
+  path. The page then redirects to itself (same `context`, `group` and `page`); a form with errors answers 422.
+- **`max_input_vars`.** A page of 100 URLs sends three fields by URL. When the values sent reach the PHP limit
+  `max_input_vars`, PHP has dropped the values after it (the CSRF token among them): nothing is saved, the page shows
+  the message `seoOptimization.flash.tooManyFields` and redirects to itself. Raise `max_input_vars` on the server.
 
 ### Elasticsearch (elastic-search-bundle)
 

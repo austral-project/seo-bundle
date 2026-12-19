@@ -1,0 +1,16 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Choices of the tabs of a context of the page "SEO optimization" (SeoOptimizationForm), read by the tab component
+ # of design-bundle (assets/components/tab/tab.js: data-tab-choice in the group data-tabs, the panels data-tab).
+ # Variable: tabs (ids of the tabs, the first one open).
+ #}
+<li class="austral-seo-optimization-tabs">
+  <div class="tabs-choices">
+    {%- for tab in tabs -%}
+      <twig:Austral:Button htmlTag="button" type="button" theme="link" entitled="{{ ('seoOptimization.tabs.' ~ tab)|trans({}, 'austral') }}" data-tab-choice="{{ tab }}"/>
+    {%- endfor -%}
+  </div>
+</li>

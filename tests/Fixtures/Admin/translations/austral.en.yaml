@@ -1,0 +1,5 @@
+# Translations of the test application (AdminKernel): the plural name of the test module "news".
+pages:
+  names:
+    news:
+      plural:                                   Latest news

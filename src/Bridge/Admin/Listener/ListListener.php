@@ -17,14 +17,12 @@ use Austral\AdminBundle\Event\FilterAdminEvent;
 use Austral\AdminBundle\Event\ListAdminEvent;
 use Austral\AdminBundle\Module\Module;
 use Austral\AdminBundle\Module\ModuleAction;
-use Austral\AdminBundle\Module\ModuleFactory;
-use Austral\AdminBundle\Module\ModuleRegistry;
 use Austral\AdminBundle\Routing\AdminUrlGenerator;
 use Austral\Contracts\Enum\PublicationStatus;
 use Austral\ListBundle\Column\ChoicesColumn;
 use Austral\ListBundle\Column\TemplateColumn;
 use Austral\SeoBundle\Bridge\Admin\Filter\UrlStatusFilter;
-use Austral\SeoBundle\Bridge\Admin\UrlParameterAdmin;
+use Austral\SeoBundle\Bridge\Admin\UrlModuleLocator;
 use Austral\SeoBundle\Bridge\Admin\UrlParameterFields;
 use Austral\SeoBundle\Context\UrlContext;
 use Austral\SeoBundle\Context\UrlContextProviderInterface;
@@ -39,7 +37,7 @@ use Austral\SeoBundle\Mapping\UrlObjectRegistry;
  * The lists of the objects with a URL, in every module:
  * - austral.admin.list.configure: one column of the status of their URL by context (from the index of the URLs,
  *   without query by row), changed from the list as in 3.1 by the toggle action of the module of the URLs (the
- *   module of the entity of the URLs whose Admin is UrlParameterAdmin, whatever its path) when the user has its
+ *   module of the entity of the URLs whose Admin is UrlParameterAdmin, UrlModuleLocator) when the user has its
  *   right; read only when this module is not found or without the right. A column of the protection of their URLs
  *   (picto of the protected contexts), always shown;
  * - austral.admin.filter.configure: the filter on the status of their URLs.
@@ -68,10 +66,8 @@ final class ListListener
    * @param UrlContextProviderInterface  $urlContextProvider
    * @param UrlParameterEntityManager<T> $urlParameterEntityManager
    * @param UrlParameterFields           $urlParameterFields
-   * @param ModuleFactory                $moduleFactory
-   * @param ModuleRegistry               $moduleRegistry
+   * @param UrlModuleLocator             $urlModuleLocator
    * @param AdminUrlGenerator            $adminUrls
-   * @param class-string                 $urlParameterClass         Entity of the URLs of the application
    */
   public function __construct(
     private readonly UrlObjectRegistry $urlObjectRegistry,
@@ -79,10 +75,8 @@ final class ListListener
     private readonly UrlContextProviderInterface $urlContextProvider,
     private readonly UrlParameterEntityManager $urlParameterEntityManager,
     private readonly UrlParameterFields $urlParameterFields,
-    private readonly ModuleFactory $moduleFactory,
-    private readonly ModuleRegistry $moduleRegistry,
+    private readonly UrlModuleLocator $urlModuleLocator,
     private readonly AdminUrlGenerator $adminUrls,
-    private readonly string $urlParameterClass,
   ) {
   }
 
@@ -100,7 +94,7 @@ final class ListListener
     {
       return;
     }
-    $urlModule = $this->urlModule();
+    $urlModule = $this->urlModuleLocator->find();
     $granted = null !== $urlModule && $urlModule->isGranted(ModuleAction::TOGGLE);
     $contexts = $this->urlContextProvider->getContexts();
     $mapper = $event->getMapper();
@@ -141,27 +135,6 @@ final class ListListener
     $event->getMapper()->filter()->add(new UrlStatusFilter('urlStatus', [
       'object_ids' => static fn (array $statuses): array => $urlParameterEntityManager->getRepository()?->selectObjectIdsByStatus($entityClass, $statuses) ?? [],
     ]));
-  }
-
-  /**
-   * urlModule
-   * The admin module of the URLs: the first module of the entity of the URLs whose Admin is UrlParameterAdmin, null
-   * when there is none (disabled).
-   *
-   * @return Module|null
-   */
-  private function urlModule(): ?Module
-  {
-    foreach ($this->moduleRegistry->findByEntity($this->urlParameterClass) as $definition)
-    {
-      $adminId = $definition->getAdminId();
-      if (null !== $adminId && is_a($adminId, UrlParameterAdmin::class, true))
-      {
-        return $this->moduleFactory->create($definition);
-      }
-    }
-
-    return null;
   }
 
   /**
