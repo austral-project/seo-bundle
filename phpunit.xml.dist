@@ -9,6 +9,8 @@
          displayDetailsOnTestsThatTriggerDeprecations="true">
     <php>
         <ini name="error_reporting" value="-1"/>
+        <!-- The page "SEO optimization" renders 100 URLs in 3 tabs, after hundreds of functional tests: the default 128M is too short -->
+        <ini name="memory_limit" value="512M"/>
         <server name="APP_ENV" value="test" force="true"/>
     </php>
 

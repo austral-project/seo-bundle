@@ -30,7 +30,7 @@ use Symfony\Component\HttpKernel\KernelInterface;
  */
 abstract class AdminWebTestCase extends WebTestCase
 {
-  protected KernelBrowser $client;
+  final protected KernelBrowser $client;
 
   /**
    * false: the application disables the module of the URLs.
