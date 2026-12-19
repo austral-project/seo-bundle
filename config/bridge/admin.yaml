@@ -35,6 +35,13 @@ services:
       $urlParameterClass:         '%austral.entity.url_parameter.class%'
       $contentLanguages:          '%austral_admin.languages.content%'
 
+  ##### Google preview: breadcrumb of the host and the path before the last part of the path
+  Austral\SeoBundle\Bridge\Admin\Twig\GooglePreviewExtension:
+    arguments:
+      $urlGenerator: '@Austral\SeoBundle\Routing\UrlGenerator'
+    tags:
+      - { name: twig.extension }
+
   Austral\SeoBundle\Bridge\Admin\UrlTree:
     arguments:
       $urlParameterEntityManager: '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'

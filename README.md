@@ -497,6 +497,11 @@ descriptions and the last segments of their paths. It needs the version of admin
   (`seoTitle` and `seoDescription`, with the counter of `nb_characters`), "Urls" (`pathLast`, after the path of the
   parent) and "Google results" (the preview of each URL, refreshed while the fields of the other tabs are typed).
   Nothing is lost when the tab changes.
+- **Google preview.** Here and in the SEO fieldset of the forms, the preview shows the breadcrumb of Google before the
+  last part of the path: `www.site.fr › en › services › contact`, the host of the context of the URL (its domain with
+  domain-bundle, the host of the request on a single site) and the parts of its absolute URL (route prefix included).
+  It comes from the Twig function `austral_seo_google_breadcrumb(urlParameter)`
+  (`Bridge\Admin\Twig\GooglePreviewExtension`); a URL without route keeps the path alone.
 - **One context, one group and 100 URLs at a time.** The query parameters `context` (key of the context, buttons only
   when the site has several contexts), `group` (a class of object, buttons with the number of URLs of each class) and
   `page` (100 URLs by page, `SeoOptimizationForm::PER_PAGE`, pagination at the top and at the bottom) choose the URLs

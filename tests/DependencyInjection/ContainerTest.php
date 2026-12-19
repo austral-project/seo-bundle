@@ -39,6 +39,7 @@ use Austral\SeoBundle\Bridge\Admin\PasswordListAdmin;
 use Austral\SeoBundle\Bridge\Admin\RedirectionAdmin;
 use Austral\SeoBundle\Bridge\Admin\SeoOptimizationAdmin;
 use Austral\SeoBundle\Bridge\Admin\SeoOptimizationForm;
+use Austral\SeoBundle\Bridge\Admin\Twig\GooglePreviewExtension;
 use Austral\SeoBundle\Bridge\Admin\UrlModuleLocator;
 use Austral\SeoBundle\Bridge\Admin\UrlParameterAdmin;
 use Austral\SeoBundle\Bridge\Admin\UrlParameterFields;
@@ -263,6 +264,7 @@ final class ContainerTest extends TestCase
       $container->getDefinition(DashboardListener::class)->getTag('kernel.event_listener')
     );
     self::assertSame([['method' => 'reset']], $container->getDefinition(UrlTree::class)->getTag('kernel.reset'));
+    self::assertTrue($container->getDefinition(GooglePreviewExtension::class)->hasTag('twig.extension'));
     self::assertSame(
       [['event' => 'austral.elastic_search.select.objects', 'method' => 'objects']],
       $container->getDefinition(ElasticSearchListener::class)->getTag('kernel.event_listener')
@@ -739,7 +741,7 @@ final class ContainerTest extends TestCase
     ];
     if (\in_array(self::ADMIN_BUNDLE, $bundles, true))
     {
-      array_push($services, UrlParameterFields::class, UrlModuleLocator::class, SeoOptimizationForm::class, UrlTree::class, UrlParameterAdmin::class, SeoOptimizationAdmin::class, RedirectionAdmin::class, PasswordListAdmin::class, FormListener::class, ListListener::class, DashboardListener::class);
+      array_push($services, UrlParameterFields::class, UrlModuleLocator::class, SeoOptimizationForm::class, GooglePreviewExtension::class, UrlTree::class, UrlParameterAdmin::class, SeoOptimizationAdmin::class, RedirectionAdmin::class, PasswordListAdmin::class, FormListener::class, ListListener::class, DashboardListener::class);
     }
     if (\in_array(self::ELASTIC_SEARCH_BUNDLE, $bundles, true))
     {

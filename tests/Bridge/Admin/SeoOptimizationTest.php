@@ -188,6 +188,8 @@ final class SeoOptimizationTest extends AdminWebTestCase
     }
     // No field in the tab of the previews
     self::assertCount(0, $google->filter('input, textarea'));
+    // The breadcrumb of Google before the last part of the path: host of the context, then the parent path
+    self::assertStringContainsString('localhost › services › contact', $google->text());
   }
 
   /**

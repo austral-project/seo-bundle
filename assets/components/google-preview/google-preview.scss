@@ -1,0 +1,75 @@
+/*!
+ * This file is part of the Austral ContentBlock Bundle package.
+ *
+ * (c) Austral <support@austral.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+@use "@austral/design/styles/mixin/flex" as flex;
+@use "@austral/design/styles/mixin/global" as global;
+
+.google-preview-content {
+  --color-google-black: #202124;
+  --color-google-grey: #5F6368;
+  --color-google-blue: #1A0DAB;
+  --color-google-green: #188038;
+  --color-google-yellow: #F9B403;
+  .google-preview {
+    position:relative;
+    background: var(--neutral-light);
+    padding: 3rem 6rem;
+    .contenu {
+      max-width: 600px;
+    }
+    .google-logo {
+      position:absolute;
+      top: 3rem;
+      left: 2.5rem;
+      background: transparent url('../../images/google-logo.png') no-repeat left top;
+      height: 1.8rem;
+      width: 1.8rem;
+      background-size: contain;
+    }
+    .url {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 100%;
+      display: inline-block;
+      padding-bottom: 0.5rem;
+      .value {
+        font-family: "Arial";
+        font-weight: 400;
+        font-size: 1.4rem;
+        line-height:2.1rem;
+        color: var(--color-google-grey);
+      }
+    }
+    .title {
+      @include flex.display();
+      padding-bottom: 0.5rem;
+      font-family: "Arial";
+      font-weight: 400;
+      font-size: 2rem;
+      line-height:2.4rem;
+      letter-spacing: -0.010em;
+      color: var(--color-google-blue);
+      .value {
+        flex: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+    .description {
+      font-family: "Arial";
+      font-weight: 400;
+      font-size: 1.4rem;
+      line-height:2.1rem;
+      color: var(--color-google-black);
+      @include global.truncate-lines(2);
+    }
+  }
+}

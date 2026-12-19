@@ -10,11 +10,14 @@
  # refresh_ids (page "SEO optimization": the fields are in the other tabs); without field, the value saved is shown.
  # Variables: form (the form of the URL, its value is the UrlParameter), refresh_ids (optional: ids of the fields by id
  # of URL, then by name of field). The values are escaped before the components (Text does not escape).
+ # Before the last part of the path, the breadcrumb of Google: "www.site.fr › en › services ›" (host of the context of
+ # the URL and parts of its absolute URL, GooglePreviewExtension), else the path alone when the URL has no route.
  #}
 {%- set urlParameter = form.vars.value -%}
 {%- set pathLast = urlParameter.pathLast|default('') -%}
 {%- set path = urlParameter.path|default('') -%}
 {%- set basePath = '/' ~ (pathLast != '' and path ends with pathLast ? path|slice(0, path|length - pathLast|length) : (path != '' ? path ~ '/' : '')) -%}
+{%- set breadcrumb = austral_seo_google_breadcrumb(urlParameter) -%}
 {%- set titleDefault = 'fields.seoTitle.entitled'|trans({}, 'austral') -%}
 {#- Ids of the fields refreshing the preview: the fields of the form of the URL first -#}
 {%- set ids = (refresh_ids ?? {})[urlParameter.id] ?? {} -%}
@@ -23,24 +26,33 @@
     {%- set ids = ids|merge({(name): form[name].vars.id}) -%}
   {%- endif -%}
 {%- endfor -%}
-<twig:Austral:Card title="{{ 'fields.googleVisualisation.entitled'|trans({}, 'austral') }}">
-  <twig:block name="content">
-    <twig:Austral:Picto name="austral-picto/search" size="sm"/>
-    <twig:Austral:Text size="sm" value="{{ basePath|e }}"/>
-    {%- if ids.pathLast is defined %}
-      <twig:Austral:Text size="sm" value="{{ pathLast|e }}" data-refresh-value-by="#{{ ids.pathLast }}" data-default-value=""/>
-    {%- else %}
-      <twig:Austral:Text size="sm" value="{{ pathLast|e }}"/>
-    {%- endif %}
-    {%- if ids.seoTitle is defined %}
-      <twig:Austral:Text isHeadline="{{ true }}" value="{{ (urlParameter.seoTitle ?: urlParameter.name ?: titleDefault)|e }}" data-refresh-value-by="#{{ ids.seoTitle }}" data-default-value="{{ urlParameter.name ?: titleDefault }}"/>
-    {%- else %}
-      <twig:Austral:Text isHeadline="{{ true }}" value="{{ (urlParameter.seoTitle ?: urlParameter.name ?: titleDefault)|e }}"/>
-    {%- endif %}
-    {%- if ids.seoDescription is defined %}
-      <twig:Austral:Text value="{{ urlParameter.seoDescription|default('')|e }}" data-refresh-value-by="#{{ ids.seoDescription }}" data-default-value=""/>
-    {%- else %}
-      <twig:Austral:Text value="{{ urlParameter.seoDescription|default('')|e }}"/>
-    {%- endif %}
-  </twig:block>
-</twig:Austral:Card>
+
+<div class="google-preview-content">
+  <div class="google-preview">
+    <span class="picto google-logo"></span>
+    <div class="contenu">
+      <div class="url">
+        <span class="before-value">{{ (breadcrumb is not empty ? breadcrumb|join(' › ') ~ (ids.pathLast is defined or pathLast != '' ? ' › ' : '') : basePath)|e }}</span>
+        {%- if ids.pathLast is defined %}
+          <span class="value" data-refresh-value-by="#{{ ids.pathLast }}" data-default-value="" >{{ pathLast|e }}</span>
+        {% else %}
+          <span class="value">{{ pathLast|e }}</span>
+        {% endif %}
+      </div>
+      <div class="title">
+        {%- if ids.seoTitle is defined %}
+          <span class="value" data-refresh-value-by="#{{ ids.seoTitle }}" data-default-value="{{ urlParameter.name ?: titleDefault }}">{{ (urlParameter.seoTitle ?: urlParameter.name ?: titleDefault)|e }}</span>
+        {% else %}
+          <span class="value">{{ (urlParameter.seoTitle ?: urlParameter.name ?: titleDefault)|e }}</span>
+        {% endif %}
+      </div>
+      <div class="description">
+        {%- if ids.seoDescription is defined %}
+          <span class="value" data-refresh-value-by="#{{ ids.seoDescription }}" data-default-value="">{{ urlParameter.seoDescription|default('')|e }}</span>
+        {% else %}
+          <span class="value">{{ urlParameter.seoDescription|default('')|e }}</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>

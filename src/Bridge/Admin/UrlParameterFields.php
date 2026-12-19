@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace Austral\SeoBundle\Bridge\Admin;
 
 use Austral\Contracts\Enum\PublicationStatus;
-use Austral\FormBundle\Field\ChoiceField;
 use Austral\FormBundle\Field\EntityField;
 use Austral\FormBundle\Field\SwitcherField;
 use Austral\FormBundle\Field\SwitchField;
@@ -140,11 +139,34 @@ class UrlParameterFields
     $readOnly = !$this->canChangeProtection();
     $fieldset->addGroup('protection', 'groups.protection')
       ->setDirection(Group::DIRECTION_COLUMN)
-      ->add(ChoiceField::create('access', [
-        'choices.access.public' => UrlAccess::Public,
-        'choices.access.protected' => UrlAccess::Protected,
-      ], ['helper' => 'fields.access.information', 'form_options' => ['disabled' => $readOnly]]))
+      ->add(SwitcherField::create(
+        'access',
+        [
+          'choices.access.'.UrlAccess::Public->value => ['value' => UrlAccess::Public, 'colors' => [
+            'backgroundHighlight' => 'var(--others-info-succes-lg)',
+            'colorChecked' => 'var(--others-info-succes-sg)',
+            'colorHover' => 'var(--others-info-succes-sg)',
+          ]],
+          'choices.access.'.UrlAccess::Protected->value => ['value' => UrlAccess::Protected, 'colors' => [
+            'backgroundHighlight' => 'var(--others-info-warning-lg)',
+            'colorChecked' => 'var(--others-info-warning-sg)',
+            'colorHover' => 'var(--others-info-warning-sg)',
+          ]],
+        ],
+        [
+          'helper' => 'fields.access.information',
+          'form_options' => ['disabled' => $readOnly],
+          'attr' => [
+            'data-view-by-choices-parent' => '.form-container',
+            'data-view-by-choices-children' => '.view-element-by-choices-protection',
+            'data-view-by-choices' => (string) json_encode([true => 'protection-enabled']),
+          ],
+        ]
+      ))
       ->add(EntityField::create('passwordLists', $this->passwordListClass, [
+        'row_attr' => [
+          'class' => 'view-element-by-choices-protection protection-enabled',
+        ],
         'helper' => 'fields.passwordLists.information',
         'multiple' => true,
         'choice_label' => 'name',

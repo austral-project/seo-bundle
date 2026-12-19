@@ -94,6 +94,10 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
   only the URLs sent and changed are saved, in one flush, by the generator (unique path, cascade, 301 redirections);
   a form cut by `max_input_vars` is refused with a message, nothing saved. Needs the version of admin-bundle with
   `PageAdminEvent::setStatus()` and the variable `save` of `@AustralAdmin/module/form.html.twig`.
+- Admin: the Google preview shows the breadcrumb of Google before the last part of the path
+  (`www.site.fr › en › services › contact`: host of the context of the URL, then the parts of its absolute URL), Twig
+  function `austral_seo_google_breadcrumb()` (`Bridge\Admin\Twig\GooglePreviewExtension`); the path alone when the
+  URL has no route.
 - Admin: `Bridge\Admin\UrlModuleLocator` (service): `find()` gives the module of the URLs, whatever its path (the first
   module of the entity of the URLs whose Admin is `UrlParameterAdmin`), `null` when it is disabled.
 - Admin: public methods of `UrlParameterFields`: `pathLastField(array $options = [])`, `seoTitleField()`,

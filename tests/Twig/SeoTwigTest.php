@@ -128,8 +128,8 @@ final class SeoTwigTest extends TestCase
   }
 
   /**
-   * The JSON-LD of the page in one script with the nonce of the Content Security Policy; a value of a node cannot
-   * close the script.
+   * The JSON-LD of the page in one script with the placeholder of the nonce of the Content Security Policy (replaced
+   * by the nonce of the request in the response); a value of a node cannot close the script.
    */
   public function testTheTemplateWithTheJsonLd(): void
   {
@@ -140,12 +140,12 @@ final class SeoTwigTest extends TestCase
     $collector = new JsonLdCollector([new OrganizationJsonLdProvider($socialProfiles)]);
     $component = new SeoHead($this->metadata($kit, $socialProfiles, $collector));
     $component->urlParameter = $kit->url($home);
-    $cspNonce = new CspNonce();
+    $cspNonce = new CspNonce('test-secret');
 
     $html = $this->twig($kit, [], $cspNonce)->render('@AustralSeo/components/seo-head/seo-head.html.twig', ['this' => $component]);
 
     self::assertSame(1, preg_match('#<script type="application/ld\+json" nonce="([^"]+)">(.*?)</script>#s', $html, $matches), $html);
-    self::assertSame($cspNonce->get(), $matches[1]);
+    self::assertSame($cspNonce->placeholder(), $matches[1], 'The template writes the placeholder, replaced by the nonce of the request in the response.');
     self::assertSame(1, substr_count($html, '<script'), 'The value of the node opens no script.');
     self::assertSame(1, substr_count($html, '</script>'), 'The value of the node does not close the script.');
     $graph = json_decode($matches[2], true, 512, \JSON_THROW_ON_ERROR);
@@ -205,7 +205,7 @@ final class SeoTwigTest extends TestCase
     $filesystem->addPath(\dirname(__DIR__, 2).'/templates', 'AustralSeo');
     $twig = new Environment(new ChainLoader([new ArrayLoader($templates), $filesystem]), ['strict_variables' => true]);
     $twig->addExtension(new SeoExtension($this->urlGenerator($kit)));
-    $twig->addExtension(new CspExtension($cspNonce ?? new CspNonce()));
+    $twig->addExtension(new CspExtension($cspNonce ?? new CspNonce('test-secret')));
 
     return $twig;
   }
