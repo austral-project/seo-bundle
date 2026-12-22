@@ -16,6 +16,7 @@
     "Austral\\AdminBundle\\Page\\FormPage",
     "Austral\\AdminBundle\\Routing\\AdminUrlGenerator",
     "Austral\\AdminBundle\\Security\\RoleTree",
+    "Austral\\AdminBundle\\Page\\ListUrlStore",
     "Austral\\ElasticSearchBundle\\Configuration\\ElasticSearchConfiguration",
     "Austral\\ElasticSearchBundle\\Event\\ElasticSearchSelectObjectsEvent",
     "Austral\\ElasticSearchBundle\\Mapping\\ElasticSearchMapping",

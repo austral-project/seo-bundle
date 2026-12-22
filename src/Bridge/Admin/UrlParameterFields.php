@@ -259,17 +259,27 @@ class UrlParameterFields
 
   /**
    * statusChoices
-   * The statuses of a URL for a ChoicesColumn (module of the URLs, lists of the objects with a URL): value =>
-   * translation key.
+   * The statuses of a URL for a ChoicesColumn (module of the URLs, lists of the objects with a URL): value => its
+   * translation key, its color (published: success, draft: warning, unpublished: neutral) and a confirmation before
+   * the URL is unpublished.
    *
-   * @return array<string, string>
+   * @return array<string, array{label: string, status: string, confirm: bool}>
    */
   public function statusChoices(): array
   {
     $choices = [];
     foreach (PublicationStatus::cases() as $status)
     {
-      $choices[$status->value] = "choices.status.{$status->value}";
+      $choices[$status->value] = [
+        'label' => "choices.status.{$status->value}",
+        'status' => match ($status)
+        {
+          PublicationStatus::Published => 'success',
+          PublicationStatus::Draft => 'warning',
+          PublicationStatus::Unpublished => 'neutral',
+        },
+        'confirm' => PublicationStatus::Unpublished === $status,
+      ];
     }
 
     return $choices;

@@ -131,7 +131,8 @@ final class SeoModulesTest extends AdminWebTestCase
   }
 
   /**
-   * The status of the URL is changed in the list of the objects (as in 3.1), through the module of the URLs.
+   * The status of the URL is changed in the list of the objects (as in 3.1), through the module of the URLs, then
+   * back to this list (not to the list of the URLs).
    */
   public function testTheStatusOfTheUrlIsChangedInTheListOfTheObjects(): void
   {
@@ -145,10 +146,13 @@ final class SeoModulesTest extends AdminWebTestCase
     self::assertCount(1, $crawler->filter('th.austral-list-header--urlStatus_default_en'), 'A column by context.');
     $cell = $crawler->filter("#list-pages-urlStatus_default_en-{$page->getId()}");
     self::assertStringContainsString('Published', $cell->text());
-    $form = $cell->filter("form[action=\"/austral-admin/seo/url/{$url->getId()}/toggle/status?value=draft\"]");
+    $form = $cell->filter("form[action^=\"/austral-admin/seo/url/{$url->getId()}/toggle/status?value=draft&\"]");
     self::assertCount(1, $form, 'The toggle of the module of the URLs.');
+    $unpublish = $cell->filter("form[action^=\"/austral-admin/seo/url/{$url->getId()}/toggle/status?value=unpublished&\"] button[type=\"button\"][data-confirm]");
+    self::assertCount(1, $unpublish, 'Unpublishing a URL asks for a confirmation first (statusChoices(): confirm).');
     $this->client->submit($form->form());
 
+    self::assertResponseRedirects('/austral-admin/pages', null, 'Back to the list of the pages.');
     self::assertSame(PublicationStatus::Draft, $this->urlOf($page)?->getStatus());
   }
 

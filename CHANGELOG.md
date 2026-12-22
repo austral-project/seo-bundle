@@ -12,6 +12,7 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Added
 
+- The status of a URL changed from the list of the objects (e.g. the pages) goes back to this list, and no longer to the list of the URLs (`_back` of admin-bundle)
 - URL contexts: `Context\UrlContext` (a domain, `null` on a single domain, and a language; key `default_<language>` or
   `domain-<id>_<language>`), `Context\UrlContextProviderInterface` (current context, contexts of the site and of an
   object, allowed parent, host, scheme, SEO settings `UrlContextSettings`, label) and its default implementation
@@ -83,6 +84,10 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
   - in the lists of the objects with a URL: a column of the status of the URL by context, changed from the list with
     the toggle right of the module of the URLs (read only otherwise; "URL status" with a single context), a column
     "URL access" (padlock and context of each protected URL), always shown, and a filter on the status;
+  - the statuses of a URL in the columns of the status (`UrlParameterFields::statusChoices()`, the module of the URLs
+    and the lists of the objects) have a color (`status` of a choice of `ChoicesColumn`: published `success`, draft
+    `warning`, unpublished `neutral`) and unpublishing asks for a confirmation (`confirm`); requires list-bundle with
+    these keys;
   - dashboard tiles of the published and other URLs.
 - Admin: page module `seo/seo` "SEO optimization" (`Bridge\Admin\SeoOptimizationAdmin`, form built by
   `Bridge\Admin\SeoOptimizationForm`, key `optimization`, `GET|POST /austral-admin/seo/seo`), as in 3.1: the titles,

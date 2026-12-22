@@ -94,6 +94,15 @@ final class UrlParameterFieldsTest extends TestCase
     self::assertNotSame($fields->pathLastField(), $fields->pathLastField());
   }
 
+  public function testTheStatusesWithTheirColorAndTheConfirmationToUnpublish(): void
+  {
+    self::assertSame([
+      'published' => ['label' => 'choices.status.published', 'status' => 'success', 'confirm' => false],
+      'unpublished' => ['label' => 'choices.status.unpublished', 'status' => 'neutral', 'confirm' => true],
+      'draft' => ['label' => 'choices.status.draft', 'status' => 'warning', 'confirm' => false],
+    ], $this->fields()->statusChoices());
+  }
+
   /**
    * The template and the parameters of a slot of a field (the field adds its other keys, empty).
    *
