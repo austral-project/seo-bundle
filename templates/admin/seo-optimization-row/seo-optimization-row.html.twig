@@ -24,7 +24,7 @@
   {%- endif %}
   <twig:Austral:Title htmlTag="h3" size="sm" value="{{ (urlParameter.name ?: urlParameter.path)|e }}"/>
   {%- if links.url ?? null %}
-    <twig:Austral:Text size="sm" value="{{ links.url|e }}"/>
+    <twig:Austral:Text size="xs" value="{{ links.url|e }}"/>
   {%- endif %}
   {%- if links.edit_url ?? null %}
     <twig:Austral:Button href="{{ links.edit_url }}" isInternal="{{ false }}" target="_blank" entitled="{{ edit_label }}" title="{{ 'actions.new_window'|trans({'%label%': edit_label}, 'austral') }}" theme="ghost" size="sm">

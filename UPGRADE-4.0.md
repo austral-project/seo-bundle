@@ -177,6 +177,18 @@ SQL query, and never creates a URL.
 `TreePageInterface` only requires `getTreePageParent(?string $domainId = null): ?TreePageInterface` (`"current"` is no
 longer a value). `TreePageParentTrait::addTreePageParent($parent, ?string $domainId = null)` returns the object.
 
+### Texts of a URL
+
+The SEO title, description and canonical and the social title and description are saved as typed, not as HTML. A template
+that prints them with `|raw` must no longer do it.
+
+Convert the values already saved **once** for the whole project, after a backup of the database (command of entity-bundle):
+
+```bash
+php bin/console austral:entity:decode-text --dry-run
+php bin/console austral:entity:decode-text
+```
+
 ### Links: `austral_path()` and `austral_url()`
 
 The route is no longer an argument: it is the route of the entity (`#[UrlParameterObject(route: ...)]`) or

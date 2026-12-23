@@ -10,7 +10,7 @@
 <li class="austral-seo-optimization-tabs">
   <div class="tabs-choices">
     {%- for tab in tabs -%}
-      <twig:Austral:Button htmlTag="button" type="button" theme="link" entitled="{{ ('seoOptimization.tabs.' ~ tab)|trans({}, 'austral') }}" data-tab-choice="{{ tab }}"/>
+      <twig:Austral:Button htmlTag="button" type="button" theme="ghost" size="sm" entitled="{{ ('seoOptimization.tabs.' ~ tab)|trans({}, 'austral') }}" data-tab-choice="{{ tab }}"/>
     {%- endfor -%}
   </div>
 </li>

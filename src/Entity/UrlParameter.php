@@ -124,21 +124,21 @@ abstract class UrlParameter extends Entity implements UrlParameterInterface, Fil
    * @var string|null
    */
   #[ORM\Column(name: 'seo_title', type: Types::STRING, length: 255, nullable: true)]
-  #[AustralEntitySanitize('default')]
+  #[AustralEntitySanitize('text')]
   protected ?string $seoTitle = null;
 
   /**
    * @var string|null
    */
   #[ORM\Column(name: 'seo_description', type: Types::TEXT, nullable: true)]
-  #[AustralEntitySanitize('default')]
+  #[AustralEntitySanitize('text')]
   protected ?string $seoDescription = null;
 
   /**
    * @var string|null
    */
   #[ORM\Column(name: 'seo_canonical', type: Types::STRING, length: 255, nullable: true)]
-  #[AustralEntitySanitize('default')]
+  #[AustralEntitySanitize('text')]
   protected ?string $seoCanonical = null;
 
   /**
@@ -163,14 +163,14 @@ abstract class UrlParameter extends Entity implements UrlParameterInterface, Fil
    * @var string|null
    */
   #[ORM\Column(name: 'social_title', type: Types::STRING, length: 255, nullable: true)]
-  #[AustralEntitySanitize('default')]
+  #[AustralEntitySanitize('text')]
   protected ?string $socialTitle = null;
 
   /**
    * @var string|null
    */
   #[ORM\Column(name: 'social_description', type: Types::TEXT, nullable: true)]
-  #[AustralEntitySanitize('default')]
+  #[AustralEntitySanitize('text')]
   protected ?string $socialDescription = null;
 
   /**

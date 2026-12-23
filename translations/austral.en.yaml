@@ -28,6 +28,7 @@ button:
 fieldset:
   urlParametersConfiguration:                   Page settings
   seoOptimization:                              "SEO - %contextName%"
+  seoOptimizationContexts:                      Domains
   urlParametersConfigurationByDomain:           "Page settings: %domainName%"
   dev:
     config:                                     Developer configuration

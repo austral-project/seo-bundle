@@ -41,6 +41,10 @@ final class SeoOptimizationContextsTest extends AdminWebTestCase
     $crawler = $this->client->request('GET', self::PAGE);
 
     self::assertResponseIsSuccessful();
+    self::assertCount(1, $crawler->filter('.austral-admin-aside .austral-admin-aside-fields [data-seo-optimization-contexts]'), 'The choice of the context in the column on the right.');
+    self::assertCount(1, $crawler->filter('[data-seo-optimization-contexts]'), 'Once.');
+    self::assertSame('Domains', trim($crawler->filter('.austral-admin-aside .fieldset-title')->first()->text()), 'Its fieldset (fieldset.seoOptimizationContexts).');
+    self::assertCount(1, $crawler->filter('.austral-admin-form-main [data-seo-optimization-groups]'), 'The choice of the class stays above the URLs.');
     $contexts = $crawler->filter('[data-seo-optimization-contexts] a, [data-seo-optimization-contexts] [aria-current="page"]');
     self::assertSame(['EN', 'FR'], $contexts->each(static fn (Crawler $context): string => trim($context->text())));
     $current = $crawler->filter('[data-seo-optimization-contexts] [aria-current="page"]');

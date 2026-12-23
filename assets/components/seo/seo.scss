@@ -1,0 +1,44 @@
+/*!
+ * This file is part of the App package.
+ *
+ * (c) Yipikai <support@yipikai.studio>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+@use "@austral/design/styles/mixin/flex" as flex;
+@use "@austral/design/styles/mixin/global" as global;
+
+
+.collection-embed-fields-embedded {
+  > .collection-embed-forms {
+    &.form-urlParameters {
+      gap: var(--margin-md);
+      padding: 0;
+      margin: 0;
+      background: transparent;
+      > .collection-embed-element {
+        margin: 0;
+        padding: 0;
+        > .hover {
+          padding-bottom: 0;
+          border-bottom: 0;
+          .fieldset-content {
+            padding: 0;
+          }
+        }
+      }
+    }
+  }
+}
+
+.austral-seo-optimization-row {
+  .title-area {
+    padding-top: 2rem;
+    padding-bottom: 0.5rem;
+  }
+  .button {
+    margin-top: 2rem;
+  }
+}

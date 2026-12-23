@@ -23,6 +23,7 @@ use Austral\AdminBundle\Security\RoleTree;
 use Austral\FormBundle\Field\CollectionEmbedField;
 use Austral\FormBundle\Field\TemplateField;
 use Austral\FormBundle\Form\Type\AustralFormType;
+use Austral\FormBundle\Layout\Fieldset;
 use Austral\FormBundle\Layout\Group;
 use Austral\FormBundle\Mapper\FormMapper;
 use Austral\FormBundle\Mapper\FormMapperFactory;
@@ -43,12 +44,13 @@ use Symfony\Component\Translation\TranslatorBagInterface;
  *
  * The form of the page "SEO optimization" (SeoOptimizationAdmin), on the FormMapper of form-bundle. One context
  * (domain + language), one class of object and one page of PER_PAGE URLs at a time (the size of the form stays under
- * max_input_vars and the memory of the request), chosen at the top of the page ("context", "group" and "page" of the
- * query, checked against the contexts, the classes of the context and the pages; an unknown value gives the default
- * one: the current context, else the first one; the first class in the order of the navigation of the admin; the
- * first page).
+ * max_input_vars and the memory of the request), chosen on the page ("context", "group" and "page" of the query,
+ * checked against the contexts, the classes of the context and the pages; an unknown value gives the default one: the
+ * first context in the order of the provider (the position of the domains), whatever the host of the admin; the first
+ * class in the order of the navigation of the admin; the first page).
  *
- * The form: the choice of the context and of the class (buttons of design-bundle, the number of URLs of each class),
+ * The form: the choice of the context in the column on the right (a fieldset "right", when there are several), the
+ * choice of the class (buttons of design-bundle, the number of URLs of each class),
  * the pagination (Austral:Pagination), then three tabs (tab component of design-bundle) over the same URLs, a
  * CollectionEmbedField by tab: the titles and the descriptions, the last segments of the paths, the previews of the
  * results of Google (refreshed while the fields of the other tabs are typed). Each row shows the status, the name, the
@@ -93,6 +95,11 @@ class SeoOptimizationForm
    * Template of the choice of the context and of the class of object.
    */
   public const string TEMPLATE_SELECTOR = '@AustralSeo/admin/seo-optimization-selector/seo-optimization-selector.html.twig';
+
+  /**
+   * Template of the choice of the context, in the column on the right.
+   */
+  public const string TEMPLATE_CONTEXTS = '@AustralSeo/admin/seo-optimization-contexts/seo-optimization-contexts.html.twig';
 
   /**
    * Template of the pagination.
@@ -186,8 +193,8 @@ class SeoOptimizationForm
     {
       $contexts[$context->getKey()] = $context;
     }
-    $currentKey = $this->urlContextProvider->getCurrentContext()->getKey();
-    $contextKey = $this->queryValue($request, self::PARAMETER_CONTEXT, array_keys($contexts)) ?? (isset($contexts[$currentKey]) ? $currentKey : array_key_first($contexts));
+    // Without a context in the query: the first one (the position of the domains), not the one of the host of the admin
+    $contextKey = $this->queryValue($request, self::PARAMETER_CONTEXT, array_keys($contexts)) ?? array_key_first($contexts);
     $context = null !== $contextKey ? $contexts[$contextKey] : $this->urlContextProvider->getCurrentContext();
 
     $groups = $this->groups($this->urlParameterEntityManager->getRepository()?->countByObjectClass($context) ?? []);
@@ -285,8 +292,9 @@ class SeoOptimizationForm
 
   /**
    * configure
-   * The fieldset of the context: the choice of the context and of the class, the pagination, then the tabs (a group by
-   * tab holding the collection of the URLs of the page with the fields of the tab).
+   * The choice of the context in a fieldset on the right (the column of the form, when there are several contexts), and
+   * the fieldset of the context: the choice of the class, the pagination, then the tabs (a group by tab holding the
+   * collection of the URLs of the page with the fields of the tab).
    *
    * @param FormMapper                              $mapper
    * @param Module                                  $module
@@ -300,9 +308,15 @@ class SeoOptimizationForm
   private function configure(FormMapper $mapper, Module $module, Request $request, array $selection, array $rows, ?Module $urlModule): void
   {
     $mapper->setTranslationDomain('austral');
+    $selector = $this->selector($module, $selection);
+    if ([] !== $selector['contexts'])
+    {
+      $mapper->addFieldset('seoOptimizationContexts', 'fieldset.seoOptimizationContexts', Fieldset::POSITION_RIGHT)
+        ->add(TemplateField::create('contexts', self::TEMPLATE_CONTEXTS, [], ['contexts' => $selector['contexts']]));
+    }
     $fieldset = $mapper->addFieldset('seoOptimization', 'fieldset.seoOptimization')
       ->setLabelParameters(['%contextName%' => $this->urlContextProvider->getLabel($selection['context'])])
-      ->add(TemplateField::create('selector', self::TEMPLATE_SELECTOR, [], $this->selector($module, $selection)));
+      ->add(TemplateField::create('selector', self::TEMPLATE_SELECTOR, [], ['groups' => $selector['groups']]));
     if ([] === $rows)
     {
       return;
@@ -358,7 +372,8 @@ class SeoOptimizationForm
 
   /**
    * selector
-   * The choices of the context (when there are several) and of the class of object, with their URL.
+   * The choices of the context (when there are several: in the column on the right) and of the class of object, with
+   * their URL.
    *
    * @param Module    $module
    * @param Selection $selection

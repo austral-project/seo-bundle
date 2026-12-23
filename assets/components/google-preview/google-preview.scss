@@ -39,11 +39,11 @@
       width: 100%;
       display: inline-block;
       padding-bottom: 0.5rem;
+      font-family: "Arial";
+      font-size: 1.2rem;
+      line-height:1.8rem;
       .value {
-        font-family: "Arial";
         font-weight: 400;
-        font-size: 1.4rem;
-        line-height:2.1rem;
         color: var(--color-google-grey);
       }
     }

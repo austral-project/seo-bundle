@@ -8,3 +8,4 @@
  */
 
 import "./components/google-preview";
+import "./components/seo";

@@ -1,0 +1,22 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Choice of the context (domain + language) of the page "SEO optimization" (SeoOptimizationForm), in the column on the
+ # right of the form (fieldset "right", when there are several contexts): links in buttons of design-bundle, one below
+ # the other, the current one in its current state (a span without URL, aria-current). Variables: contexts (label,
+ # url, current).
+ #}
+{%- trans_default_domain 'austral' -%}
+<li class="austral-seo-optimization-contexts">
+  <nav aria-label="{{ 'seoOptimization.selector.contexts'|trans({}, 'austral') }}" data-seo-optimization-contexts="">
+    <twig:Austral:Buttons direction="columns">
+      <twig:block name="buttons">
+        {%- for context in contexts %}
+          <twig:Austral:Button {{ ...(context.current ? {'aria-current': 'page'} : {href: context.url}) }} entitled="{{ context.label }}" isCurrent="{{ context.current }}" theme="outline" align="extended" size="sm" full="{{ true }}"/>
+        {%- endfor %}
+      </twig:block>
+    </twig:Austral:Buttons>
+  </nav>
+</li>

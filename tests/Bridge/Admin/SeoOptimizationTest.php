@@ -230,7 +230,7 @@ final class SeoOptimizationTest extends AdminWebTestCase
   }
 
   /**
-   * An unknown context, group or page: the defaults (current context, first group, page 1), no error.
+   * An unknown context, group or page: the defaults (first context, first group, page 1), no error.
    */
   public function testUnknownValuesOfTheQueryGiveTheDefaults(): void
   {

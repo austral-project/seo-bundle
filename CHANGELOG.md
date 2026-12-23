@@ -144,6 +144,8 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Changed
 
+- **BREAKING** The SEO title, description and canonical and the social title and description of a URL are plain texts (rule `text` of entity-bundle): `L'été & co` is saved as typed, and no longer as `L&#039;été &amp; co`. Convert the values already saved, see [UPGRADE-4.0](UPGRADE-4.0.md)
+- Page "SEO optimization" (`/seo/seo`): without `?context=`, the first context in the order of the provider (the position of the domains) is shown, no longer the context of the host of the admin; the choice of the context is in the column on the right of the form (fieldset `seoOptimizationContexts` in position `right`, template `seo-optimization-contexts`, translation `fieldset.seoOptimizationContexts`), the choice of the class stays above the URLs (the template `seo-optimization-selector` has the variable `groups` only)
 - Admin: `isActive` of a redirection and the status of a URL (`UrlParameterFields::statusField()`, which returns a `SwitcherField`) are `SwitcherField`s of form-bundle instead of `ChoiceField`s with `direction` `vertical` (removed from form-bundle): same choices, colors and rendering
 - **BREAKING** Requires PHP 8.4, Symfony 7.4, Doctrine ORM 3, and the Austral bundles cache, contracts, entity,
   entity-file, http and tools 4.x. seo-bundle no longer depends on http-bundle for the domains, nor on website-bundle.
