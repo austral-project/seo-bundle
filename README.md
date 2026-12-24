@@ -892,7 +892,8 @@ descriptions and the last segments of their paths. It needs the version of admin
 ### Elasticsearch (elastic-search-bundle)
 
 When elastic-search-bundle 4 is installed, an object with URLs is indexed once by URL (one document by domain and
-language) with the title, the description, the status and the path of the URL. Only the published and public URLs are
+language) with the title, the description, the status and the path of the URL. The values of the object are read in the
+language of the URL, which is in the `language` field. Only the published and public URLs are
 indexed; the document of a URL that is deleted, unpublished or protected is deleted, also when only the URL changed.
 
 ### Private files (entity-file-bundle)

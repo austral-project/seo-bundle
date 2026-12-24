@@ -173,7 +173,8 @@ class JsonLdMappingFields
    * objectChoices
    * The objects with a URL (all their languages and URLs), CHOICES_LIMIT at most by path of their first URL, the
    * object of the filter always included, keyed by their value "<class>#<identifier>" (two objects with the same name
-   * are two choices): the label "<type of page> - <name or path> (<identifier>)" by value (the filter of the list).
+   * are two choices): the label "<type of page> - <name or path>" by value, followed by "(<identifier>)" only when
+   * another choice has the same label (the filter of the list).
    *
    * @param string|null $currentClass Class of the object of the filter
    * @param string|null $currentId    Identifier of the object of the filter
@@ -204,7 +205,7 @@ class JsonLdMappingFields
         ->getQuery()
         ->getOneOrNullResult() ?? ['objectClass' => $currentClass, 'objectId' => $currentId, 'path' => null, 'name' => null];
     }
-    $choices = [];
+    $entries = [];
     foreach ($rows as $row)
     {
       $class = \is_array($row) && \is_string($row['objectClass'] ?? null) ? $row['objectClass'] : null;
@@ -214,18 +215,21 @@ class JsonLdMappingFields
         continue;
       }
       $name = \is_string($row['name'] ?? null) && '' !== $row['name'] ? $row['name'] : '/'.(\is_string($row['path'] ?? null) ? $row['path'] : '');
-      $choices[$this->objectValue($class, $id)] ??= $this->trans('json_ld.labels.objectChoice', ['%type%' => $this->classLabel($class), '%name%' => $name, '%id%' => $id]);
+      $entries[$this->objectValue($class, $id)] ??= [
+        'label' => $this->trans('json_ld.labels.objectChoice', ['%type%' => $this->classLabel($class), '%name%' => $name]),
+        'id' => $id,
+      ];
     }
 
-    return $choices;
+    return $this->labelsOfHomonyms($entries);
   }
 
   /**
    * classObjectChoices
    * The pages of a type of page: its objects with a URL (all their languages and URLs), CHOICES_LIMIT at most by path
    * of their first URL, the objects of a mapping always included (an object without URL keeps its identifier as label),
-   * keyed by their identifier: the label "<name or path> (<identifier>)" by identifier (two objects with the same name
-   * are two choices).
+   * keyed by their identifier: the label "<name or path>" by identifier, followed by "(<identifier>)" only when
+   * another choice has the same label (two objects with the same name are two choices).
    *
    * @param string       $class
    * @param list<string> $currentIds The objects of the mapping
@@ -246,7 +250,7 @@ class JsonLdMappingFields
     {
       $rows = array_merge($rows, $select()->andWhere('root.objectId IN (:objectIds)')->setParameter('objectIds', $currentIds)->getQuery()->getScalarResult());
     }
-    $choices = [];
+    $entries = [];
     foreach ($rows as $row)
     {
       $id = \is_array($row) && \is_scalar($row['objectId'] ?? null) ? (string) $row['objectId'] : null;
@@ -255,8 +259,9 @@ class JsonLdMappingFields
         continue;
       }
       $name = \is_string($row['name'] ?? null) && '' !== $row['name'] ? $row['name'] : '/'.(\is_string($row['path'] ?? null) ? $row['path'] : '');
-      $choices[$id] ??= $this->trans('json_ld.labels.classObjectChoice', ['%name%' => $name, '%id%' => $id]);
+      $entries[$id] ??= ['label' => $name, 'id' => $id];
     }
+    $choices = $this->labelsOfHomonyms($entries);
     foreach ($currentIds as $id)
     {
       $choices[$id] ??= $id;
@@ -1031,6 +1036,28 @@ class JsonLdMappingFields
       }
       $label = $object instanceof \Stringable && '' !== (string) $object ? (string) $object : (string) $id;
       $choices[$this->trans('json_ld.labels.entityChoice', ['%label%' => $label, '%id%' => (string) $id])] = (string) $id;
+    }
+
+    return $choices;
+  }
+
+  /**
+   * labelsOfHomonyms
+   * The labels of choices by value, the identifier added only to the labels given to more than one choice.
+   *
+   * @param array<array-key, array{label: string, id: string}> $entries value => label and identifier of its object
+   *
+   * @return array<string, string> value => label
+   */
+  private function labelsOfHomonyms(array $entries): array
+  {
+    $counts = array_count_values(array_column($entries, 'label'));
+    $choices = [];
+    foreach ($entries as $value => $entry)
+    {
+      $choices[(string) $value] = $counts[$entry['label']] > 1
+        ? $this->trans('json_ld.labels.withIdentifier', ['%label%' => $entry['label'], '%id%' => $entry['id']])
+        : $entry['label'];
     }
 
     return $choices;

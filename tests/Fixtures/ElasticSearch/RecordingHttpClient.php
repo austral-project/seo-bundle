@@ -29,6 +29,11 @@ final class RecordingHttpClient implements ClientInterface
   public array $requests = [];
 
   /**
+   * @var list<string> Body of each request, in the same order
+   */
+  public array $bodies = [];
+
+  /**
    * @var int Status of the answers
    */
   public int $status = 200;
@@ -39,7 +44,9 @@ final class RecordingHttpClient implements ClientInterface
   public function sendRequest(RequestInterface $request): ResponseInterface
   {
     $this->requests[] = $request->getMethod().' '.$request->getUri()->getPath();
+    $this->bodies[] = (string) $request->getBody();
+    $success = str_ends_with($request->getUri()->getPath(), '/_bulk') ? '{"errors":false,"items":[]}' : '{"result":"deleted"}';
 
-    return new Response($this->status, ['X-Elastic-Product' => 'Elasticsearch', 'Content-Type' => 'application/json'], 200 === $this->status ? '{"result":"deleted"}' : '{"error":"error"}');
+    return new Response($this->status, ['X-Elastic-Product' => 'Elasticsearch', 'Content-Type' => 'application/json'], 200 === $this->status ? $success : '{"error":"error"}');
   }
 }

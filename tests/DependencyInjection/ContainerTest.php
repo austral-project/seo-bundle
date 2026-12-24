@@ -299,6 +299,8 @@ final class ContainerTest extends TestCase
       [['event' => 'austral.admin.dashboard', 'method' => 'dashboard']],
       $container->getDefinition(DashboardListener::class)->getTag('kernel.event_listener')
     );
+    self::assertSame(UrlModuleLocator::class, (string) $container->getDefinition(DashboardListener::class)->getArgument('$urlModuleLocator'), 'The tiles link to the module of the URLs.');
+    self::assertSame(UrlContextProviderInterface::class, (string) $container->getDefinition(DashboardListener::class)->getArgument('$urlContextProvider'), 'The statuses of the current context.');
     self::assertSame([['method' => 'reset']], $container->getDefinition(UrlTree::class)->getTag('kernel.reset'));
     self::assertSame([['method' => 'reset']], $container->getDefinition(JsonLdMappingInspector::class)->getTag('kernel.reset'));
     // The form of an object: no structured data set there, only the link to the module filtered on the object

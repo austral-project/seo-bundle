@@ -13,15 +13,22 @@ declare(strict_types=1);
 
 namespace Austral\SeoBundle\Bridge\Admin\Listener;
 
+use Austral\AdminBundle\Dashboard\Status;
+use Austral\AdminBundle\Dashboard\Tile;
 use Austral\AdminBundle\Event\DashboardEvent;
+use Austral\AdminBundle\Module\ModuleAction;
+use Austral\AdminBundle\Routing\AdminUrlGenerator;
 use Austral\Contracts\Enum\PublicationStatus;
+use Austral\SeoBundle\Bridge\Admin\UrlModuleLocator;
+use Austral\SeoBundle\Context\UrlContextProviderInterface;
 use Austral\SeoBundle\EntityManager\UrlParameterEntityManager;
 
 /**
  * Austral Dashboard Listener.
  *
- * Block "urls" of the dashboard, as the tiles of 3.1: the number of published URLs and the number of the other ones
- * (drafts and unpublished).
+ * Values of the dashboard, as in 3.1: the tiles of the number of published URLs and of the number of the other ones
+ * (drafts and unpublished), links to the module of the URLs for a user who can list it, tiles of information
+ * otherwise; the statuses index and follow of the current context and sitemap.
  *
  * @template T of object
  *
@@ -29,16 +36,20 @@ use Austral\SeoBundle\EntityManager\UrlParameterEntityManager;
  */
 final class DashboardListener
 {
-  public const string BLOCK = 'urls';
-  public const string TEMPLATE = '@AustralSeo/admin/dashboard/dashboard.html.twig';
-
   /**
    * DashboardListener constructor
    *
    * @param UrlParameterEntityManager<T> $urlParameterEntityManager
+   * @param UrlModuleLocator             $urlModuleLocator
+   * @param AdminUrlGenerator            $adminUrls
+   * @param UrlContextProviderInterface  $urlContextProvider
    */
-  public function __construct(private readonly UrlParameterEntityManager $urlParameterEntityManager)
-  {
+  public function __construct(
+    private readonly UrlParameterEntityManager $urlParameterEntityManager,
+    private readonly UrlModuleLocator $urlModuleLocator,
+    private readonly AdminUrlGenerator $adminUrls,
+    private readonly UrlContextProviderInterface $urlContextProvider,
+  ) {
   }
 
   /**
@@ -53,9 +64,15 @@ final class DashboardListener
   {
     $counts = $this->urlParameterEntityManager->getRepository()?->countByStatus() ?? [];
     $published = $counts[PublicationStatus::Published->value] ?? 0;
-    $event->addBlock(self::BLOCK, self::TEMPLATE, [
-      'published' => $published,
-      'draft' => array_sum($counts) - $published,
-    ], 20);
+    $draft = array_sum($counts) - $published;
+    $module = $this->urlModuleLocator->find();
+    $url = null !== $module && $module->isGranted(ModuleAction::LIST) ? $this->adminUrls->definition($module->getDefinition()) : null;
+    $event->addTile(new Tile('urls-published', 'dashboard.tiles.urls.published.entitled', $published, $url, 'link', 4, ['count' => $published], 20))
+      ->addTile(new Tile('urls-draft', 'dashboard.tiles.urls.draft.entitled', $draft, $url, 'link', 5, ['count' => $draft], 21));
+
+    $settings = $this->urlContextProvider->getSettings($this->urlContextProvider->getCurrentContext());
+    $event->addStatus(new Status('index', 'fields.isIndex.entitled', $settings->isIndex, 'fields.isIndex.information', 10))
+      ->addStatus(new Status('follow', 'fields.isFollow.entitled', $settings->isFollow, 'fields.isFollow.information', 20))
+      ->addStatus(new Status('sitemap', 'fields.inSitemap.entitled', true, 'fields.inSitemap.information', 30));
   }
 }

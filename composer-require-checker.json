@@ -20,6 +20,8 @@
     "Austral\\AdminBundle\\Routing\\AdminUrlGenerator",
     "Austral\\AdminBundle\\Security\\CsrfGuard",
     "Austral\\AdminBundle\\Security\\RoleTree",
+    "Austral\\AdminBundle\\Dashboard\\Status",
+    "Austral\\AdminBundle\\Dashboard\\Tile",
     "Austral\\AdminBundle\\Page\\ListUrlStore",
     "Austral\\ElasticSearchBundle\\Configuration\\ElasticSearchConfiguration",
     "Austral\\ElasticSearchBundle\\Event\\ElasticSearchSelectObjectsEvent",

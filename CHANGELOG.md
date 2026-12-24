@@ -12,6 +12,7 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Added
 
+- Dashboard, as in 3.1: the numbers of URLs are tiles of the admin (`DashboardEvent::addTile()`: published, drafts and unpublished), links to the module of the URLs for a user who can list it; the statuses index and follow of the current context and sitemap (`addStatus()`).
 - Structured data (JSON-LD) set in the admin, without code (see the README, "Structured data (JSON-LD)"):
   - catalog of schema.org types (`JsonLd\Catalog\`: `JsonLdTypeInterface`, `AbstractJsonLdType`, `JsonLdProperty`,
     enums `PropertyType` and `JsonLdTypeGroup`, `JsonLdTypeRegistry`) and 35 types in `JsonLd\Type\`, in three groups:
@@ -166,7 +167,8 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
   path) and `selectByIds(UrlContext, string $objectClass, array $ids)` (URLs of a class in a context among ids, by
   path; `[]` without query).
 - Bridge with elastic-search-bundle 4 (`src/Bridge/ElasticSearch/`): a document by URL, only for the published and
-  public URLs, updated when a URL alone changes (status, access, password lists, path, deletion).
+  public URLs, in the language of the URL, updated when a URL alone changes (status, access, password lists, path,
+  deletion). The values of the object were read in the current language, and `language` was not filled.
 - `Event\TreePageParentEvent` (`austral.seo.tree_page_parent`): dispatched by the generator of the URLs when a
   `TreePageInterface` has no parent in memory for the domain of a context; a listener gives the parent with
   `setParent()` (website-bundle: the page listing the class in this domain). The parent given is checked by
@@ -273,6 +275,7 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Removed
 
+- The template `admin/dashboard/dashboard.html.twig` (block `urls` of the dashboard): the URLs are tiles of the admin.
 - **BREAKING** `Annotation/` (`@UrlParameterObject`, `@UrlParameterAction`).
 - **BREAKING** The attribute `#[UrlParameterAction]`.
 - **BREAKING** `Entity\Traits\EntitySeoTrait` and `Entity\Traits\EntityRobotTrait`, with their columns on the entities

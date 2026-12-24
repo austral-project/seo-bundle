@@ -26,7 +26,8 @@ use Austral\SeoBundle\Routing\UrlGenerator;
  * Austral ElasticSearch Listener.
  *
  * Listener of austral.elastic_search.select.objects: an object with URLs is indexed once by URL (one document by
- * domain and language), with the title, the description, the status and the path of the URL. Only the published and
+ * domain and language), with the title, the description, the status and the path of the URL. The document has the
+ * language of the URL: elastic-search-bundle reads the values of the object in this language. Only the published and
  * public URLs are indexed: the decision is taken on the values of the URL being saved (its status, its own access)
  * and on the access of its parents (index of the URLs, invalidated by the flush). The changes of the URLs alone are
  * indexed by ElasticSearchUrlListener.
@@ -92,6 +93,7 @@ class ElasticSearchListener
         $clone->addValuesParameters(Result::VALUE_REF_URL, $this->urlGenerator->generate($urlParameter));
         $clone->addValuesParameters(self::VALUE_DOMAIN_ID, $urlParameter->getDomainId());
         $clone->setElasticSearchId(\sprintf('%s_%s', $objectToHydrate->getElasticSearchId(), $urlParameter->getId()));
+        $clone->setLanguage($urlParameter->getLanguage());
         $objectsToHydrate[$clone->getElasticSearchId()] = $clone;
       }
     }

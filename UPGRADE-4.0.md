@@ -448,7 +448,8 @@ bridge, and their forms get the SEO fieldsets.
 ### Elasticsearch
 
 The listener is in `Bridge\ElasticSearch\` and loaded only when elastic-search-bundle is enabled. Only the published
-and public URLs are indexed: reindex after the upgrade.
+and public URLs are indexed, each one in its language: reindex after the upgrade
+(`php bin/console austral:elastic-search --drop --create --hydrate`).
 
 ## Database
 

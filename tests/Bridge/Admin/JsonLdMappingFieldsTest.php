@@ -117,8 +117,8 @@ final class JsonLdMappingFieldsTest extends TestCase
 
   /**
    * The objects of the filter "Page" of the list of the module, keyed by their value "class#identifier" (value =>
-   * label): one choice by object (all its languages), the label with the identifier; two objects of the same name are
-   * two choices with two labels; the object asked always kept.
+   * label): one choice by object (all its languages), the label without the identifier; two objects of the same name
+   * are two choices, their labels with the identifier; the object asked always kept.
    */
   public function testTheChoicesOfTheObjects(): void
   {
@@ -131,7 +131,7 @@ final class JsonLdMappingFieldsTest extends TestCase
     $value = $fields->objectValue(Recipe::class, $recipe->getId());
     self::assertSame(Recipe::class.JsonLdMappingFields::OBJECT_SEPARATOR.$recipe->getId(), $value);
     self::assertSame([$value], array_keys($choices), 'One choice for the object, whatever its languages.');
-    self::assertSame('Recipe - Pancakes ('.$recipe->getId().')', $choices[$value], 'The label with the identifier.');
+    self::assertSame('Recipe - Pancakes', $choices[$value], 'The label without the identifier.');
 
     $choices = $fields->objectChoices(Recipe::class, 'removed-id');
     self::assertArrayHasKey($fields->objectValue(Recipe::class, 'removed-id'), $choices, 'The object of the mapping is kept, even without URL.');
@@ -143,13 +143,14 @@ final class JsonLdMappingFieldsTest extends TestCase
     self::assertArrayHasKey($value, $choices, 'The first "Pancakes".');
     self::assertArrayHasKey($twinValue, $choices, 'The second "Pancakes".');
     self::assertNotSame($choices[$value], $choices[$twinValue]);
+    self::assertSame('Recipe - Pancakes ('.$recipe->getId().')', $choices[$value], 'A homonym: the label with the identifier.');
     self::assertSame('Recipe - Pancakes ('.$twin->getId().')', $choices[$twinValue]);
   }
 
   /**
    * The pages of a type of page (the pages chosen of a mapping, the page of a URL), keyed by their identifier
-   * (identifier => label): one choice by object with a URL (all its languages), the label with the identifier, the
-   * objects of another class never proposed; the pages of the mapping always kept (without URL: their identifier as
+   * (identifier => label): one choice by object with a URL (all its languages), the identifier added to the label of
+   * homonyms only, the objects of another class never proposed; the pages of the mapping always kept (without URL: their identifier as
    * label); existingObjectIds() keeps the objects of the class with a URL only.
    */
   public function testTheChoicesOfThePagesOfAType(): void
@@ -164,9 +165,9 @@ final class JsonLdMappingFieldsTest extends TestCase
 
     $choices = $fields->classObjectChoices(Recipe::class);
     self::assertEqualsCanonicalizing([$pancakes->getId(), $twin->getId()], array_keys($choices), 'One choice by object, whatever its languages; never a page of another type.');
-    self::assertSame('Pancakes ('.$pancakes->getId().')', $choices[$pancakes->getId()], 'The label with the identifier.');
+    self::assertSame('Pancakes ('.$pancakes->getId().')', $choices[$pancakes->getId()], 'A homonym: the label with the identifier.');
     self::assertNotSame($choices[$pancakes->getId()], $choices[$twin->getId()], 'Two objects of the same name: two labels.');
-    self::assertSame([$page->getId()], array_keys($fields->classObjectChoices(Page::class)));
+    self::assertSame([$page->getId() => 'About'], $fields->classObjectChoices(Page::class), 'Without homonym: the label without the identifier.');
 
     $choices = $fields->classObjectChoices(Recipe::class, [$pancakes->getId(), 'removed-id', '']);
     self::assertSame('removed-id', $choices['removed-id'] ?? null, 'A page of the mapping without URL: its identifier.');

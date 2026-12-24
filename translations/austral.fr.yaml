@@ -550,8 +550,8 @@ json_ld:
     pages:                                      "%type% : %pages%"
     morePages:                                  "%pages% (+%count%)"
     urlPending:                                 "URL à choisir : %name%"
-    objectChoice:                               "%type% - %name% (%id%)"
-    classObjectChoice:                          "%name% (%id%)"
+    objectChoice:                               "%type% - %name%"
+    withIdentifier:                             "%label% (%id%)"
     entityChoice:                               "%label% (%id%)"
   objectLink:
     count:                                      "Types de données structurées activés pour cette page : %count%"

@@ -3,17 +3,17 @@
  #
  # (c) Austral <support@austral.dev>
  #
- # Block "urls" of the dashboard of admin-bundle (DashboardListener). Variables: published, draft (drafts and
- # unpublished).
+ # Block "urls" of the dashboard of admin-bundle (DashboardListener), as the tiles of 3.1: a tile by number, its value
+ # above its title. Variables: published, draft (drafts and unpublished), url (the module of the URLs, null when the
+ # user cannot list it: tiles of information).
  #}
 {%- trans_default_domain 'austral' -%}
-<ul class="austral-seo-dashboard">
-  <li>
-    <twig:Austral:Picto name="austral-picto/link" size="sm"/>
-    <strong>{{ published }}</strong> {{ 'dashboard.tiles.urls.published.entitled'|trans({count: published}) }}
-  </li>
-  <li>
-    <twig:Austral:Picto name="austral-picto/link" size="sm"/>
-    <strong>{{ draft }}</strong> {{ 'dashboard.tiles.urls.draft.entitled'|trans({count: draft}) }}
-  </li>
-</ul>
+{%- set url_tiles = [
+  {keyname: 'urls-published', entitled: 'dashboard.tiles.urls.published.entitled'|trans({count: published}), picto: 'link', color: 4, value: published},
+  {keyname: 'urls-draft', entitled: 'dashboard.tiles.urls.draft.entitled'|trans({count: draft}), picto: 'link', color: 5, value: draft},
+] -%}
+{%- if url -%}
+  <twig:Austral:Tiles size="sm" tiles="{{ url_tiles|map(tile => tile|merge({url: url})) }}"/>
+{%- else -%}
+  <twig:Austral:Tiles htmlTag="div" size="sm" tiles="{{ url_tiles }}"/>
+{%- endif -%}

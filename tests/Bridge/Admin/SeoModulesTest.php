@@ -381,7 +381,8 @@ final class SeoModulesTest extends AdminWebTestCase
   }
 
   /**
-   * The block of the dashboard uses a message of the domain austral+intl-icu.
+   * The block of the dashboard uses a message of the domain austral+intl-icu: the tiles of the numbers of URLs, links
+   * to the module of the URLs for a user who can list it.
    */
   #[RequiresPhpExtension('intl')]
   public function testTheDashboardCountsTheUrls(): void
@@ -393,7 +394,23 @@ final class SeoModulesTest extends AdminWebTestCase
     $crawler = $this->client->request('GET', '/austral-admin/');
 
     self::assertResponseIsSuccessful();
-    self::assertStringContainsString('2', $crawler->filter('body')->text());
+    $published = $crawler->filter('.tile--urls-published');
+    self::assertSame('2', $published->filter('.tile-value')->text(), 'The value above the title, as in 3.1.');
+    self::assertStringContainsString('Urls', $published->filter('.tile-title')->text());
+    self::assertSame('/austral-admin/seo/url', $published->filter('a.tile-link')->attr('href'), 'A link to the module of the URLs.');
+    self::assertSame('0', $crawler->filter('.tile--urls-draft .tile-value')->text());
+    self::assertCount(2, $crawler->filter('.austral-admin-dashboard-block--tiles .tile--urls-published, .austral-admin-dashboard-block--tiles .tile--urls-draft'), 'In the tiles of the admin.');
+    $statuses = $crawler->filter('.austral-admin-dashboard-block--statuses .details-item')->each(static fn ($item): string => $item->filter('.details-label-value')->text().' '.$item->filter('.status-area')->text());
+    self::assertSame(['Index Yes', 'Follow Yes', 'Sitemap Yes', 'HTTPS No'], $statuses, 'The statuses of the context, then the one of the admin.');
+
+    // A user who cannot list the URLs: tiles of information
+    $this->grant('admin', ['ROLE_ADMIN_ACCESS']);
+    $this->login('admin');
+    $crawler = $this->client->request('GET', '/austral-admin/');
+    self::assertResponseIsSuccessful();
+    self::assertSame('2', $crawler->filter('.tile--urls-published .tile-value')->text());
+    self::assertCount(0, $crawler->filter('.tile--urls-published a'));
+    self::assertCount(1, $crawler->filter('.tile--urls-published div.tile-info'));
   }
 
   /**

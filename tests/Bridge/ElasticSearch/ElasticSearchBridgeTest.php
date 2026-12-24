@@ -14,20 +14,26 @@ declare(strict_types=1);
 namespace Austral\SeoBundle\Tests\Bridge\ElasticSearch;
 
 use Austral\Contracts\Enum\PublicationStatus;
+use Austral\ElasticSearchBundle\Attribute\ElasticSearchField;
 use Austral\ElasticSearchBundle\Configuration\ElasticSearchConfiguration;
 use Austral\ElasticSearchBundle\Event\ElasticSearchSelectObjectsEvent;
+use Austral\ElasticSearchBundle\EventSubscriber\ElasticSearchSelectObjectsEventSubscriber;
 use Austral\ElasticSearchBundle\Mapping\ElasticSearchMapping;
 use Austral\ElasticSearchBundle\Model\ObjectToHydrate;
 use Austral\ElasticSearchBundle\Model\Result;
+use Austral\ElasticSearchBundle\Services\ElasticSearch;
 use Austral\SeoBundle\Bridge\ElasticSearch\ElasticSearchListener;
 use Austral\SeoBundle\Bridge\ElasticSearch\ElasticSearchUrlListener;
 use Austral\SeoBundle\Context\UrlContext;
 use Austral\SeoBundle\Enum\UrlAccess;
 use Austral\SeoBundle\Routing\UrlGenerator;
+use Austral\SeoBundle\Tests\Fixtures\ElasticSearch\RecordingHttpClient;
 use Austral\SeoBundle\Tests\Fixtures\ElasticSearch\RecordingLogger;
 use Austral\SeoBundle\Tests\Fixtures\ElasticSearch\TestElasticSearch;
 use Austral\SeoBundle\Tests\Fixtures\Entity\News;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
+use Austral\SeoBundle\Tests\Fixtures\Entity\Product;
+use Austral\SeoBundle\Tests\Fixtures\Entity\ProductTranslate;
 use Austral\SeoBundle\Tests\Fixtures\Entity\UrlParameter;
 use Austral\SeoBundle\Tests\Fixtures\SeoKit;
 use Austral\SeoBundle\Tests\Fixtures\TestRouter;
@@ -35,8 +41,10 @@ use Austral\ToolsBundle\AustralTools;
 use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Event\PostFlushEventArgs;
 use Doctrine\ORM\Events;
+use Elastic\Elasticsearch\ClientBuilder;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
  * The bridge with elastic-search-bundle: a document by URL of an object, the published and public URLs only (a
@@ -90,6 +98,33 @@ final class ElasticSearchBridgeTest extends TestCase
     self::assertSame('Who we are', $object->getValuesParametersByKey(Result::VALUE_REF_TITLE));
     self::assertSame('/qui', $object->getValuesParametersByKey(Result::VALUE_REF_URL));
     self::assertSame(PublicationStatus::Published->value, $object->getValuesParametersByKey(Result::VALUE_STATUS));
+  }
+
+  /**
+   * With the real service of elastic-search-bundle: a document by URL, never split again by language, with the values of
+   * the object in the language of the URL.
+   */
+  public function testTheDocumentsHaveTheLanguageOfTheirUrl(): void
+  {
+    $kit = new SeoKit(['languages' => ['fr', 'en']]);
+    $product = new Product();
+    $product->addTranslateByLanguage(new ProductTranslate('Chaise', 'fr'));
+    $product->addTranslateByLanguage(new ProductTranslate('Chair', 'en'));
+    $kit->doctrine->persist($product);
+    $kit->save();
+    $french = $kit->url($product, $kit->context('fr'));
+    $english = $kit->url($product, $kit->context('en'));
+    self::assertInstanceOf(UrlParameter::class, $french);
+    self::assertInstanceOf(UrlParameter::class, $english);
+    $product = $kit->doctrine->find(Product::class, $product->getId());
+    self::assertInstanceOf(Product::class, $product);
+
+    $documents = $this->index($kit, $product);
+
+    $documentId = "{$product->getSluggerClassname()}_{$product->getId()}";
+    self::assertEqualsCanonicalizing(["{$documentId}_{$french->getId()}", "{$documentId}_{$english->getId()}"], array_keys($documents));
+    self::assertSame(['Chaise', 'fr'], $documents["{$documentId}_{$french->getId()}"]);
+    self::assertSame(['Chair', 'en'], $documents["{$documentId}_{$english->getId()}"]);
   }
 
   public function testTheObjectsWithoutUrlAreNotChanged(): void
@@ -277,6 +312,36 @@ final class ElasticSearchBridgeTest extends TestCase
     sort($deletions);
 
     return $deletions;
+  }
+
+  /**
+   * Indexes a product with the real service: title and language of the documents sent, by id.
+   *
+   * @return array<string, array{mixed, mixed}>
+   */
+  private function index(SeoKit $kit, Product $product): array
+  {
+    $mapping = new ElasticSearchMapping();
+    $mapping->addFieldAttribute(new ElasticSearchField(ElasticSearchField::NAME_TITLE, 'title'));
+    $kit->mapping->getEntityMapping(Product::class)?->addEntityClassMapping($mapping);
+    $dispatcher = new EventDispatcher();
+    $dispatcher->addSubscriber(new ElasticSearchSelectObjectsEventSubscriber());
+    $dispatcher->addListener(ElasticSearchSelectObjectsEvent::EVENT_OBJECTS, $this->listener($kit)->objects(...));
+    $httpClient = new RecordingHttpClient();
+    $elasticSearch = new ElasticSearch($dispatcher, $kit->pages, new ElasticSearchConfiguration(['index_name' => 'seo-test']), $kit->mapping, sys_get_temp_dir(), 'test');
+    new \ReflectionProperty(ElasticSearch::class, 'client')->setValue($elasticSearch, ClientBuilder::create()->setHttpClient($httpClient)->setHosts(['http://elasticsearch.test:9200'])->build());
+
+    $elasticSearch->createOrUpdateObject($product);
+
+    self::assertSame(['POST /seo-test/_bulk'], $httpClient->requests);
+    $lines = array_map(static fn (string $line): array => json_decode($line, true, flags: \JSON_THROW_ON_ERROR), explode("\n", trim($httpClient->bodies[0])));
+    $documents = [];
+    foreach (array_chunk($lines, 2) as [$action, $values])
+    {
+      $documents[$action['index']['_id']] = [$values['title'], $values['language'] ?? null];
+    }
+
+    return $documents;
   }
 
   /**
