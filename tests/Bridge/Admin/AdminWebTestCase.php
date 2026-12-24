@@ -14,6 +14,8 @@ declare(strict_types=1);
 namespace Austral\SeoBundle\Tests\Bridge\Admin;
 
 use Austral\SecurityBundle\Entity\Interfaces\UserInterface;
+use Austral\SeoBundle\Entity\Interfaces\JsonLdMappingInterface;
+use Austral\SeoBundle\Entity\Interfaces\JsonLdMappingTranslateInterface;
 use Austral\SeoBundle\Tests\Fixtures\Admin\AdminKernel;
 use Austral\SeoBundle\Tests\Fixtures\Admin\Entity\User;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
@@ -22,6 +24,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DomCrawler\Field\ChoiceFormField;
+use Symfony\Component\DomCrawler\Form;
 use Symfony\Component\ErrorHandler\ErrorHandler;
 use Symfony\Component\HttpKernel\KernelInterface;
 
@@ -45,11 +49,18 @@ abstract class AdminWebTestCase extends WebTestCase
   protected static array $languages = ['en'];
 
   /**
+   * Domains of the application (the choices of a domain in the forms of the admin): none, a single domain.
+   *
+   * @var list<string>
+   */
+  protected static array $domains = [];
+
+  /**
    * @param array<string, mixed> $options
    */
   protected static function createKernel(array $options = []): KernelInterface
   {
-    return new AdminKernel('test', false, static::$withUrlModule, static::$languages);
+    return new AdminKernel('test', false, static::$withUrlModule, static::$languages, static::$domains);
   }
 
   protected function setUp(): void
@@ -124,6 +135,40 @@ abstract class AdminWebTestCase extends WebTestCase
     self::assertGreaterThan(0, $meta->count(), "No CSRF token on {$url}.");
 
     return (string) $meta->first()->attr('content');
+  }
+
+  /**
+   * choice
+   * A choice field of a form of the crawler (select, radio or checkbox).
+   *
+   * @param Form   $form
+   * @param string $name
+   *
+   * @return ChoiceFormField
+   */
+  protected function choice(Form $form, string $name): ChoiceFormField
+  {
+    $field = $form[$name];
+    self::assertInstanceOf(ChoiceFormField::class, $field);
+
+    return $field;
+  }
+
+  /**
+   * text
+   * A free text of a mapping in a language (its translation), null without translation.
+   *
+   * @param JsonLdMappingInterface $mapping
+   * @param string                 $language
+   * @param string                 $path     the property
+   *
+   * @return string|null
+   */
+  protected function text(JsonLdMappingInterface $mapping, string $language, string $path): ?string
+  {
+    $translate = $mapping->getTranslateByLanguage($language);
+
+    return $translate instanceof JsonLdMappingTranslateInterface ? $translate->getText($path) : null;
   }
 
   /**

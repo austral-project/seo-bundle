@@ -16,16 +16,16 @@ namespace Austral\SeoBundle\Tests\Twig;
 use Austral\HttpBundle\Services\CspNonce;
 use Austral\HttpBundle\Twig\CspExtension;
 use Austral\SeoBundle\JsonLd\JsonLdCollector;
-use Austral\SeoBundle\JsonLd\Provider\OrganizationJsonLdProvider;
 use Austral\SeoBundle\Routing\UrlGenerator;
 use Austral\SeoBundle\Routing\UrlResolver;
 use Austral\SeoBundle\Seo\SeoMetadata;
 use Austral\SeoBundle\Seo\SocialProfiles;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
+use Austral\SeoBundle\Tests\Fixtures\JsonLdKit;
 use Austral\SeoBundle\Tests\Fixtures\SeoKit;
 use Austral\SeoBundle\Tests\Fixtures\TestJsonLdProvider;
 use Austral\SeoBundle\Tests\Fixtures\TestRouter;
-use Austral\SeoBundle\Tests\Fixtures\TestSocialProfileProvider;
+use Austral\SeoBundle\Tests\Fixtures\TestSiteVariableProvider;
 use Austral\SeoBundle\Twig\Components\SeoHead\SeoHead;
 use Austral\SeoBundle\Twig\SeoExtension;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -129,20 +129,24 @@ final class SeoTwigTest extends TestCase
 
   /**
    * The JSON-LD of the page in one script with the placeholder of the nonce of the Content Security Policy (replaced
-   * by the nonce of the request in the response); a value of a node cannot close the script.
+   * by the nonce of the request in the response); a value of a node cannot close the script. The Organization of the
+   * homepage is a mapping of the module "Structured data", with the name and the X account of the site
+   * (SiteVariables).
    */
   public function testTheTemplateWithTheJsonLd(): void
   {
-    $kit = new SeoKit();
-    $home = $kit->page('Home', null, '');
-    $kit->save();
-    $socialProfiles = new SocialProfiles($kit->contextProvider, new TestSocialProfileProvider(['https://x.com/austral'], 'Austral </script><script>alert(1)</script>')->closure());
-    $collector = new JsonLdCollector([new OrganizationJsonLdProvider($socialProfiles)]);
-    $component = new SeoHead($this->metadata($kit, $socialProfiles, $collector));
-    $component->urlParameter = $kit->url($home);
+    $kit = new JsonLdKit([], [new TestSiteVariableProvider(['https://x.com/austral'], 'Austral </script><script>alert(1)</script>')]);
+    $home = $kit->seo->page('Home', null, '');
+    $kit->seo->save();
+    $homeUrl = $kit->seo->url($home);
+    self::assertNotNull($homeUrl);
+    $kit->mapping('organization', null, [], [], $homeUrl);
+    $kit->resetRequest();
+    $component = new SeoHead($kit->metadata);
+    $component->urlParameter = $homeUrl;
     $cspNonce = new CspNonce('test-secret');
 
-    $html = $this->twig($kit, [], $cspNonce)->render('@AustralSeo/components/seo-head/seo-head.html.twig', ['this' => $component]);
+    $html = $this->twig($kit->seo, [], $cspNonce)->render('@AustralSeo/components/seo-head/seo-head.html.twig', ['this' => $component]);
 
     self::assertSame(1, preg_match('#<script type="application/ld\+json" nonce="([^"]+)">(.*?)</script>#s', $html, $matches), $html);
     self::assertSame($cspNonce->placeholder(), $matches[1], 'The template writes the placeholder, replaced by the nonce of the request in the response.');
@@ -151,7 +155,9 @@ final class SeoTwigTest extends TestCase
     $graph = json_decode($matches[2], true, 512, \JSON_THROW_ON_ERROR);
     self::assertIsArray($graph);
     self::assertSame('https://schema.org', $graph['@context'] ?? null);
-    self::assertSame('Austral </script><script>alert(1)</script>', $graph['@graph'][0]['name'] ?? null);
+    self::assertSame('Organization', $graph['@graph'][0]['@type'] ?? null);
+    self::assertStringStartsWith('Austral', (string) ($graph['@graph'][0]['name'] ?? ''));
+    self::assertStringNotContainsString('<', (string) ($graph['@graph'][0]['name'] ?? ''), 'The tags removed from the texts.');
     self::assertStringContainsString('<meta name="twitter:site" content="@austral">', $html);
   }
 

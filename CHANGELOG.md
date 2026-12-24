@@ -12,6 +12,59 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Added
 
+- Structured data (JSON-LD) set in the admin, without code (see the README, "Structured data (JSON-LD)"):
+  - catalog of schema.org types (`JsonLd\Catalog\`: `JsonLdTypeInterface`, `AbstractJsonLdType`, `JsonLdProperty`,
+    enums `PropertyType` and `JsonLdTypeGroup`, `JsonLdTypeRegistry`) and 35 types in `JsonLd\Type\`, in three groups:
+    Google rich results, base types, read by Bing and the AI engines. A bundle adds a type with the tag
+    `austral_seo.json_ld_type`;
+  - configuration `austral_seo.json_ld.types` (`{ <key>: false }`): a disabled type leaves the admin, its rows are
+    kept in the database and ignored;
+  - entities `JsonLdMapping`, `JsonLdMappingTranslate` and `JsonLdMappingObject` (mapped superclasses, interfaces,
+    repositories, `JsonLdMappingEntityManager` with the public alias `austral.entity_manager.json_ld_mapping`,
+    skeletons): a row targets the whole site, a type of page (every page of the class, or only its pages chosen, all
+    their languages and URLs) or a URL (one page, one language); its target is saved in the column `target`
+    (`getTarget()`/`setTarget()`, enum `Enum\JsonLdMappingTarget`: `Site`, `ObjectClass`, `Url`); the whole site and a
+    type of page are for every domain or one domain; the pages chosen, and the page of a URL, are `JsonLdMappingObject`
+    entities (`getObjects()`, `addObject()`, `removeObject()`, `getObjectIds()`,
+    `JsonLdMappingEntityManager::setObjectIds()`); `JsonLdMappingEntityManager` and `JsonLdMappingRepository` read
+    the rows of a page (`selectForPage()`), the pages already chosen in another row (`sameObjectIds()`) and the keys of
+    the target of a row (`targetKeys()`); its free texts are translated with entity-translate-bundle;
+  - attribute `#[JsonLd]` on an entity: the structured data by default of its pages, written by the developer;
+  - `JsonLd\Mapping\MappingResolver`: at most one node by type, in the order attribute, whole site, every page of the
+    type, pages chosen, URL (domain, else every domain, at each level); the most precise row wins. The rows of the
+    whole site also apply to the pages without object, and a page reads its rows in one query
+    (`JsonLdMappingEntityManager::selectForPage()`). A value that comes from a row of the whole site is read without
+    object (`MappingRow::$target` and `$siteValues`);
+  - `JsonLd\Provider\MappedJsonLdProvider` (priority -100) and `JsonLdNodeBuilder`; a `WebSite` refers to the
+    `Organization` of the page as its `publisher` (`@id`);
+  - variables `%page.…%`, `%object.…%`, `%site.…%` and `%item.…%` (`JsonLd\Variable\`: `VariableCatalog`,
+    `ObjectVariableDiscoverer`, `TemplateParser`, `VariableResolver`), on a closed list, read with PropertyAccess,
+    without Twig nor expression; `%%` for a `%`. Personal data, secret fields and user accounts are left out by
+    default;
+  - event `Event\JsonLdVariablesEvent` (`austral.seo.json_ld_variables`): adds or removes the variables of a class;
+  - variables of the site: `JsonLd\Variable\SiteVariableProviderInterface` (tag `austral_seo.site_variable_provider`
+    with a priority), `SiteVariables` (read once by request and context) and `SeoSiteVariableProvider` (priority
+    -100: `site.name` from the title suffix, `site.url`). With domain-bundle and website-bundle, `site.name` comes
+    from the name of the domain (priority 10), then from website-bundle (0), then from the title suffix;
+  - lists of objects (`ItemList`): `JsonLd\Mapping\JsonLdItemList` (public alias `austral.seo.json_ld_item_list`),
+    `ItemListResolverInterface` (tag `austral_seo.json_ld_item_list_resolver`), `ItemListLoader` and `ListSource`
+    (class, filter by relation, order, maximum); only the published and public objects are kept, 100 at most;
+  - constraint `Validator\KnownVariables` ("Unknown variable: %object.titre%"); a row of the whole site has the
+    variables of the page and of the site only (a `%object.…%` is refused);
+  - admin module `seo/json-ld` ("Structured data", `Bridge\Admin\JsonLdMappingAdmin`): a row is created in two steps
+    (target, type of page, page of a URL, domain and type; then the rest), and its target, type of page, page and type
+    are then fixed (read only, a value sent is ignored); pages chosen in a multiple select; domain, source of each
+    property, source of the list, preview on a real page, number of pages concerned (pages, not URLs) and of pages
+    with a required property without value, link to the test of the rich results of Google; a duplicate (same type,
+    domain and target, or a page already chosen in another row) is refused, also when the other row is disabled;
+    "Duplicate" (copy disabled, not proposed and refused for a row of the whole site or of every page of a type on a
+    single domain); a filter by page, the rows that apply to it (`Filter\JsonLdObjectFilter`); the defaults
+    `#[JsonLd]` in the same list, shown "replaced by" a row of the whole site or of every page of the type that
+    replaces them, with "Customize" (child module `seo/json-ld/customize`, `JsonLdCustomizeAdmin`, POST and CSRF
+    token); roles `ROLE_SEO_JSON_LD...`;
+  - in the form of an object with a URL, the fieldset "Structured data" (`JsonLdObjectLink`): the number of types
+    enabled for this page and a link to the module filtered on it, whose "Add" chooses its type of page and this page
+    (`FormListener` gets the optional argument `$jsonLdObjectLink`).
 - The status of a URL changed from the list of the objects (e.g. the pages) goes back to this list, and no longer to the list of the URLs (`_back` of admin-bundle)
 - URL contexts: `Context\UrlContext` (a domain, `null` on a single domain, and a language; key `default_<language>` or
   `domain-<id>_<language>`), `Context\UrlContextProviderInterface` (current context, contexts of the site and of an
@@ -127,28 +180,33 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
   (default `austral_website_page`), `routes.homepage` (default `austral_website_homepage`), `protection.role`,
   `protection.session_ttl`, `robots.rules`, `robots.ai_profile`.
 - Translations of the validator messages (domain `validators`, English and French).
-- Social profiles of the site: `Seo\SocialProfileProviderInterface` (`getSocialProfileUrls()`, `getOrganizationName()`;
-  optional, implemented by website-bundle or by the application with an alias of the interface, read lazily through
-  `!service_closure`) and `Seo\SocialProfiles` (valid `http(s)` URLs without duplicates, `@account` of the X profile,
-  name of the organization or else the title suffix of the context). `SeoMetadata` writes `twitter:site`.
+- Social profiles of the site: `Seo\SocialProfiles` (constructor `(SiteVariables $siteVariables)`), read from the
+  variables of the site `site.sameAs` and `site.name` (valid `http(s)` URLs without duplicates, `@account` of the X
+  profile, name of the organization). `SeoMetadata` writes `twitter:site`.
 - JSON-LD extension point (`JsonLd\`): `JsonLdProviderInterface` (tag `austral_seo.json_ld_provider` with priority,
   autoconfigured), `JsonLdContext` (URL context, URL, homepage, canonical URL, URL of the homepage, object of the page
   loaded on first use), `JsonLdCollector` (one `@graph` by page, the node of the highest priority kept for a same
-  `@id`, the nodes of a provider that throws ignored and logged, encoding safe in a `<script>`).
+  `@id`, the nodes of a provider that throws ignored and logged, encoding safe in a `<script>`; no JSON-LD on a
+  protected page, by its URL or a parent: no provider is called).
   `SeoMetadata::getJsonLdContext()` and `getJsonLd()`; `<twig:Austral:SeoHead />` renders the script with the CSP
   nonce.
-- `JsonLd\Provider\OrganizationJsonLdProvider` (priority -100): the `Organization` (name, URL, `sameAs`) and the
-  `WebSite` of the site on the homepage.
 - Monolog channel `austral_seo` (errors of the JSON-LD).
 - Tests of the bundle.
 
 ### Changed
 
+- Admin: the fieldset `devConfig` added by `Bridge\Admin\Listener\FormListener` to the form of an object with URLs is added by `FormMapper::addDevFieldset()` of form-bundle: always at the top of the form. Requires form-bundle with `FormMapper::addDevFieldset()`
 - **BREAKING** The SEO title, description and canonical and the social title and description of a URL are plain texts (rule `text` of entity-bundle): `L'été & co` is saved as typed, and no longer as `L&#039;été &amp; co`. Convert the values already saved, see [UPGRADE-4.0](UPGRADE-4.0.md)
+- **BREAKING** New entities of the application `JsonLdMapping`, `JsonLdMappingTranslate` and `JsonLdMappingObject`
+  (tables `austral_seo_json_ld_mapping`, `austral_seo_json_ld_mapping_translate` and
+  `austral_seo_json_ld_mapping_object`), parameters `austral.entity.json_ld_mapping.class`,
+  `austral.entity.json_ld_mapping_translate.class` and `austral.entity.json_ld_mapping_object.class`, and their
+  `resolve_target_entities`: without these entities, Doctrine does not start.
 - Page "SEO optimization" (`/seo/seo`): without `?context=`, the first context in the order of the provider (the position of the domains) is shown, no longer the context of the host of the admin; the choice of the context is in the column on the right of the form (fieldset `seoOptimizationContexts` in position `right`, template `seo-optimization-contexts`, translation `fieldset.seoOptimizationContexts`), the choice of the class stays above the URLs (the template `seo-optimization-selector` has the variable `groups` only)
 - Admin: `isActive` of a redirection and the status of a URL (`UrlParameterFields::statusField()`, which returns a `SwitcherField`) are `SwitcherField`s of form-bundle instead of `ChoiceField`s with `direction` `vertical` (removed from form-bundle): same choices, colors and rendering
 - **BREAKING** Requires PHP 8.4, Symfony 7.4, Doctrine ORM 3, and the Austral bundles cache, contracts, entity,
-  entity-file, http and tools 4.x. seo-bundle no longer depends on http-bundle for the domains, nor on website-bundle.
+  entity-file, entity-translate (register `AustralEntityTranslateBundle`), http and tools 4.x, `symfony/property-access`
+  and `symfony/event-dispatcher`. seo-bundle no longer depends on http-bundle for the domains, nor on website-bundle.
 - **BREAKING** Every PHP file is in strict mode (`declare(strict_types=1)`).
 - **BREAKING** Services are defined explicitly (no autowiring, no autoconfiguration). The service ids are the class
   names and are private; the public aliases are `austral.seo.config`, `austral.seo.url_resolver`,

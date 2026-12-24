@@ -2,6 +2,54 @@
 # modules are in src/Bridge/Admin/austral_admin.yaml.
 services:
 
+  ##### Fields of the structured data (JSON-LD): module "Structured data"
+  Austral\SeoBundle\Bridge\Admin\JsonLdMappingFields:
+    arguments:
+      $typeRegistry:      '@Austral\SeoBundle\JsonLd\Catalog\JsonLdTypeRegistry'
+      $variableCatalog:   '@Austral\SeoBundle\JsonLd\Variable\VariableCatalog'
+      $mappingResolver:   '@Austral\SeoBundle\JsonLd\Mapping\MappingResolver'
+      $urlObjectRegistry: '@Austral\SeoBundle\Mapping\UrlObjectRegistry'
+      $translator:        '@translator'
+      $itemListLoader:    '@Austral\SeoBundle\JsonLd\Mapping\ItemListLoader'
+      $entityManager:     '@doctrine.orm.entity_manager'
+      $urlParameterClass: '%austral.entity.url_parameter.class%'
+
+  # The structured data by default of the developers (#[JsonLd]), listed in the module "Structured data"
+  Austral\SeoBundle\Bridge\Admin\JsonLdDefaults:
+    arguments:
+      $typeRegistry:               '@Austral\SeoBundle\JsonLd\Catalog\JsonLdTypeRegistry'
+      $mappingResolver:            '@Austral\SeoBundle\JsonLd\Mapping\MappingResolver'
+      $jsonLdMappingEntityManager: '@Austral\SeoBundle\EntityManager\JsonLdMappingEntityManager'
+      $urlObjectRegistry:          '@Austral\SeoBundle\Mapping\UrlObjectRegistry'
+
+  Austral\SeoBundle\Bridge\Admin\JsonLdMappingInspector:
+    arguments:
+      $typeRegistry:              '@Austral\SeoBundle\JsonLd\Catalog\JsonLdTypeRegistry'
+      $mappingResolver:           '@Austral\SeoBundle\JsonLd\Mapping\MappingResolver'
+      $nodeBuilder:               '@Austral\SeoBundle\JsonLd\Mapping\JsonLdNodeBuilder'
+      $urlParameterEntityManager: '@Austral\SeoBundle\EntityManager\UrlParameterEntityManager'
+      $urlIndex:                  '@Austral\SeoBundle\Index\UrlIndex'
+      $urlGenerator:              '@Austral\SeoBundle\Routing\UrlGenerator'
+      $urlResolver:               '@Austral\SeoBundle\Routing\UrlResolver'
+      $urlContextProvider:        '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $entityManager:             '@doctrine.orm.entity_manager'
+    tags:
+      - { name: kernel.reset, method: reset }
+
+  Austral\SeoBundle\Bridge\Admin\JsonLdModuleLocator:
+    arguments:
+      $moduleFactory:      '@austral.admin.module_factory'
+      $moduleRegistry:     '@austral.admin.module_registry'
+      $jsonLdMappingClass: '%austral.entity.json_ld_mapping.class%'
+
+  # Link of the form of an object (fieldset "Structured data" on the right, once by object) to its structured data in
+  # the module "Structured data"
+  Austral\SeoBundle\Bridge\Admin\JsonLdObjectLink:
+    arguments:
+      $jsonLdModuleLocator: '@Austral\SeoBundle\Bridge\Admin\JsonLdModuleLocator'
+      $mappingResolver:     '@Austral\SeoBundle\JsonLd\Mapping\MappingResolver'
+      $typeRegistry:        '@Austral\SeoBundle\JsonLd\Catalog\JsonLdTypeRegistry'
+
   ##### Fields of a URL (module of the URLs, SEO of the forms of the objects)
   Austral\SeoBundle\Bridge\Admin\UrlParameterFields:
     arguments:
@@ -80,6 +128,34 @@ services:
     tags:
       - { name: austral.admin }
 
+  Austral\SeoBundle\Bridge\Admin\JsonLdMappingAdmin:
+    arguments:
+      $typeRegistry:               '@Austral\SeoBundle\JsonLd\Catalog\JsonLdTypeRegistry'
+      $jsonLdMappingFields:        '@Austral\SeoBundle\Bridge\Admin\JsonLdMappingFields'
+      $jsonLdMappingInspector:     '@Austral\SeoBundle\Bridge\Admin\JsonLdMappingInspector'
+      $urlContextProvider:         '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $translator:                 '@translator'
+      $urlParameterClass:          '%austral.entity.url_parameter.class%'
+      $jsonLdMappingEntityManager: '@Austral\SeoBundle\EntityManager\JsonLdMappingEntityManager'
+      $jsonLdDefaults:             '@Austral\SeoBundle\Bridge\Admin\JsonLdDefaults'
+      $jsonLdModuleLocator:        '@Austral\SeoBundle\Bridge\Admin\JsonLdModuleLocator'
+      $adminUrls:                  '@austral.admin.url_generator'
+      $listMapperFactory:          '@?Austral\ListBundle\Mapper\ListMapperFactory'
+      $listViewBuilder:            '@?Austral\ListBundle\View\ListViewBuilder'
+    tags:
+      - { name: austral.admin }
+
+  # Action "customize" of the structured data by default (POST + CSRF token of the admin), child page module of the
+  # module "Structured data", without navigation
+  Austral\SeoBundle\Bridge\Admin\JsonLdCustomizeAdmin:
+    arguments:
+      $jsonLdDefaults:      '@Austral\SeoBundle\Bridge\Admin\JsonLdDefaults'
+      $jsonLdModuleLocator: '@Austral\SeoBundle\Bridge\Admin\JsonLdModuleLocator'
+      $adminUrls:           '@austral.admin.url_generator'
+      $csrf:                '@Austral\AdminBundle\Security\CsrfGuard'
+    tags:
+      - { name: austral.admin }
+
   ##### Listeners: SEO of the forms of the objects with a URL, column and filter of their lists, dashboard
   Austral\SeoBundle\Bridge\Admin\Listener\FormListener:
     arguments:
@@ -91,9 +167,15 @@ services:
       $entityManager:         '@doctrine.orm.entity_manager'
       $authorizationChecker:  '@security.authorization_checker'
       $urlParameterClass:     '%austral.entity.url_parameter.class%'
+      $jsonLdObjectLink:      '@Austral\SeoBundle\Bridge\Admin\JsonLdObjectLink'
     tags:
       - { name: kernel.event_listener, event: austral.admin.form.configure, method: formConfigure }
       - { name: kernel.event_listener, event: austral.admin.form.save_before, method: formSaveBefore }
+
+  # The structured data by default in the list of the module "Structured data" (a single list)
+  Austral\SeoBundle\Bridge\Admin\Listener\JsonLdListListener:
+    tags:
+      - { name: kernel.event_listener, event: austral.admin.page.render, method: pageRender }
 
   Austral\SeoBundle\Bridge\Admin\Listener\ListListener:
     arguments:

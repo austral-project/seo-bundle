@@ -24,6 +24,10 @@ use Symfony\Contracts\Service\ResetInterface;
  * nodes with the same "@id", the first one (the provider with the highest priority) is kept. Built once by page and
  * request, forgotten by kernel.reset. Rendered by Austral:SeoHead (SeoMetadata::getJsonLd()).
  *
+ * A protected page (its URL in the index, or its access, as the robots of SeoMetadata) has no JSON-LD at all: no
+ * provider is called. The form of its password (ProtectionListener) can be rendered with the layout of the site, and a
+ * node would show the content of the page.
+ *
  * The JSON-LD never breaks the page: the nodes of a provider that throws are ignored, and a graph that cannot be
  * encoded is not rendered; both are logged.
  *
@@ -122,6 +126,10 @@ class JsonLdCollector implements ResetInterface
    */
   private function build(JsonLdContext $context): ?array
   {
+    if ($this->isProtected($context))
+    {
+      return null;
+    }
     $nodes = [];
     $ids = [];
     foreach ($this->providers as $provider)
@@ -147,6 +155,19 @@ class JsonLdCollector implements ResetInterface
     }
 
     return [] !== $nodes ? ['@context' => 'https://schema.org', '@graph' => $nodes] : null;
+  }
+
+  /**
+   * isProtected
+   * The page is protected: its URL in the index (protected by itself or by a parent), or its access.
+   *
+   * @param JsonLdContext $context
+   *
+   * @return bool
+   */
+  private function isProtected(JsonLdContext $context): bool
+  {
+    return true === $context->indexedUrl?->isProtected() || true === $context->urlParameter?->getAccess()->isProtected();
   }
 
   /**

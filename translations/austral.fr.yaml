@@ -17,6 +17,12 @@ pages:
     seoPasswordList:
       singular:                                 Liste de mots de passe
       plural:                                   Listes de mots de passe
+    seoJsonLd:
+      singular:                                 Données structurées
+      plural:                                   Données structurées
+    seoJsonLdCustomize:
+      singular:                                 Personnaliser les données structurées
+      plural:                                   Personnaliser les données structurées
 
 actions:
   goTo:                                         Allez sur la page
@@ -34,6 +40,10 @@ fieldset:
     config:                                     Configuration développeur
   generalInformation:                           Informations générales
   admin:                                        Administration
+  jsonLdProperties:                             Propriétés
+  jsonLdListSource:                             Source de la liste
+  jsonLdPreview:                                Aperçu
+  jsonLd:                                       Données structurées
 
 groups:
   seo:                                          SEO de la page
@@ -109,6 +119,66 @@ fields:
     entitled:                                   Expire le
   updated:
     entitled:                                   Mise à jour
+  isEnabled:
+    entitled:                                   Activé
+  jsonLdType:
+    entitled:                                   Type de données structurées
+    information:                                Les types cohérents avec le type de page sont proposés en premier. Enregistrez pour régler les propriétés.
+  jsonLdPageType:
+    entitled:                                   Type de page
+    information:                                "Un seul type de page par ligne ; figé une fois la ligne créée."
+  jsonLdObjects:
+    entitled:                                   Pages choisies
+    information:                                "Aucune : toutes les pages du type. Une ou plusieurs pages : uniquement ces pages, dans toutes leurs langues et URL (l'accueil pour WebSite et Organization) ; elles remplacent la ligne de toutes les pages du type."
+  jsonLdObject:
+    entitled:                                   Page
+    information:                                "La page de l'URL, figée une fois la ligne créée ; enregistrez pour choisir une de ses URL."
+  jsonLdPage:
+    entitled:                                   URL
+    information:                                "Uniquement cette URL, dans une langue ; remplace les autres lignes. Seules les URL de la page choisie sont proposées."
+  jsonLdTarget:
+    entitled:                                   Cible
+    information:                                "Tout le site : toutes les pages, y compris les pages sans objet (variables de la page et du site uniquement). Type de page : toutes les pages du type, ou seulement certaines pages. URL : une page dans une langue. La ligne la plus précise remplace les autres. Enregistrez pour régler le reste ; la cible est ensuite figée (autre cible : nouvelle ligne)."
+    fixed:                                      "Figé une fois la ligne créée : créez une nouvelle ligne pour une autre cible, un autre type de page, une autre page ou un autre type de données structurées."
+  jsonLdDomain:
+    entitled:                                   Domaine
+    information:                                "Une ligne d'un domaine remplace la ligne de tous les domaines du même type."
+  jsonLdSubType:
+    entitled:                                   Sous-type
+    information:                                Un type schema.org plus précis, le type lui-même si vide.
+  jsonLdPages:
+    entitled:                                   Pages
+  jsonLdPagesMissing:
+    entitled:                                   Pages avec une propriété obligatoire vide
+  jsonLdSource:
+    entitled:                                   Source
+  jsonLdVariable:
+    entitled:                                   Variable
+  jsonLdText:
+    entitled:                                   Texte
+    information:                                "Un texte avec des variables, par exemple « %page.title% - %site.name% » ; %% écrit un %."
+  jsonLdFixedValue:
+    entitled:                                   Valeur fixe
+    information:                                "Une valeur écrite telle quelle : une URL absolue, une date, un nombre."
+  jsonLdListSourceClass:
+    entitled:                                   Objets de la liste
+    information:                                "Utilisé quand la page ne donne pas de liste : les objets dont la page est publiée."
+  jsonLdListSourceOrderField:
+    entitled:                                   Trier par
+  jsonLdListSourceOrderDirection:
+    entitled:                                   Ordre
+  jsonLdListSourceLimit:
+    entitled:                                   Nombre maximum
+  jsonLdTextList:
+    information:                                "Une valeur par ligne, avec des variables, par exemple « %object.ingredients% » ; %% écrit un %."
+  jsonLdImageList:
+    information:                                "Une URL absolue d'image par ligne."
+  jsonLdListSourceFilterField:
+    entitled:                                   Filtrer par
+    information:                                "Une relation des objets (catégorie, tag, auteur…) : seulement les objets liés à l'une des valeurs choisies."
+  jsonLdListSourceFilterValues:
+    entitled:                                   Valeurs du filtre
+    information:                                "Enregistrez d'abord la relation ; une valeur suffit."
 
 choices:
   status:
@@ -120,6 +190,15 @@ choices:
   access:
     public:                                     Publique
     protected:                                  Protégée
+  jsonLd:
+    allDomains:                                 Tous les domaines
+    orderDirection:
+      asc:                                      Croissant
+      desc:                                     Décroissant
+  jsonLdTarget:
+    site:                                       Tout le site
+    class:                                      Type de page
+    url:                                        URL
 
 seoOptimization:
   empty:                                        "Aucune URL dans ce contexte."
@@ -143,3 +222,344 @@ protection:
   errors:
     password:                                   Le mot de passe n'est pas valide.
     tooManyAttempts:                            Trop de tentatives, veuillez réessayer dans quelques minutes.
+
+json_ld:
+  groups:
+    suggested:                                  Proposés pour ce type de page
+    google:                                     Résultats enrichis Google
+    base:                                       Types de base
+    ai:                                         Lus par Bing et les moteurs IA, non affichés par Google
+  types:
+    website:                                    WebSite (site)
+    organization:                               Organization (organisation)
+    web_page:                                   WebPage (page)
+    breadcrumb_list:                            "BreadcrumbList (fil d'Ariane)"
+    article:                                    Article
+    item_list:                                  ItemList (carrousel)
+    faq_page:                                   FAQPage (questions et réponses)
+    course:                                     Course (liste de formations)
+    dataset:                                    Dataset (jeu de données)
+    discussion_forum_posting:                   DiscussionForumPosting (forum)
+    quiz:                                       Quiz (questions-réponses éducatives, fiches)
+    employer_aggregate_rating:                  EmployerAggregateRating (note employeur)
+    event:                                      Event (événement)
+    image_object:                               "ImageObject (métadonnées d'image, licence)"
+    job_posting:                                "JobPosting (offre d'emploi)"
+    local_business:                             LocalBusiness (établissement local)
+    math_solver:                                MathSolver (solveur mathématique)
+    movie:                                      Movie (film)
+    product:                                    Product (produit et offre marchande)
+    profile_page:                               ProfilePage (page de profil)
+    qa_page:                                    QAPage (question et réponses des utilisateurs)
+    recipe:                                     Recipe (recette)
+    review:                                     Review (avis)
+    aggregate_rating:                           AggregateRating (note moyenne)
+    software_application:                       SoftwareApplication (application)
+    vacation_rental:                            VacationRental (location de vacances)
+    video_object:                               VideoObject (vidéo)
+    person:                                     Person (personne)
+    service:                                    Service
+    place:                                      Place (lieu)
+    offer:                                      Offer (offre)
+    brand:                                      Brand (marque)
+    how_to:                                     HowTo (étapes)
+    claim_review:                               ClaimReview (vérification des faits)
+    book:                                       Book (livre)
+  properties:
+    value:                                      Valeur de chaque élément
+    name:                                       Nom
+    alternateName:                              Autre nom
+    url:                                        URL
+    description:                                Description
+    inLanguage:                                 Langue
+    publisher:                                  Éditeur
+    logo:                                       Logo
+    email:                                      E-mail
+    telephone:                                  Téléphone
+    sameAs:                                     Profils sociaux (sameAs)
+    image:                                      Image
+    datePublished:                              Date de publication
+    dateModified:                               Date de modification
+    headline:                                   Titre
+    author:                                     Auteur
+    itemListElement:                            Éléments de la liste
+    mainEntity:                                 Questions
+    acceptedAnswer_text:                        Réponse
+    itemReviewed_type:                          "Type de l'élément évalué (Product, Book, LocalBusiness…)"
+    itemReviewed_name:                          "Nom de l'élément évalué"
+    ratingValue:                                Note
+    ratingCount:                                Nombre de notes
+    reviewCount:                                "Nombre d'avis"
+    bestRating:                                 Note maximale
+    worstRating:                                Note minimale
+    isAccessibleForFree:                        Contenu gratuit (false pour un contenu payant)
+    hasPart_isAccessibleForFree:                "Partie payante : gratuite"
+    hasPart_cssSelector:                        "Partie payante : sélecteur CSS"
+    speakable_cssSelector:                      "Parties lues à voix haute (speakable) : sélecteur CSS"
+    isbn:                                       ISBN
+    bookFormat:                                 Format (EBook, Hardcover, Paperback…)
+    bookEdition:                                Édition
+    numberOfPages:                              Nombre de pages
+    slogan:                                     Slogan
+    claimReviewed:                              Affirmation vérifiée
+    reviewRating_alternateName:                 Verdict (Faux, Plutôt vrai…)
+    reviewRating_ratingValue:                   Note
+    reviewRating_bestRating:                    Note maximale
+    reviewRating_worstRating:                   Note minimale
+    author_url:                                 "URL de l'auteur"
+    itemReviewed_author_name:                   "Auteur de l'affirmation"
+    itemReviewed_datePublished:                 "Date de l'affirmation"
+    itemReviewed_appearance_url:                "URL où paraît l'affirmation"
+    provider:                                   Fournisseur
+    provider_sameAs:                            URL du fournisseur
+    educationalCredentialAwarded:               Diplôme ou certificat délivré
+    offers_price:                               "Offre : prix"
+    offers_priceCurrency:                       "Offre : devise (EUR)"
+    offers_category:                            "Offre : catégorie (Free, Paid, Subscription)"
+    hasCourseInstance_courseMode:               Mode de la formation (Online, Onsite, Blended)
+    hasCourseInstance_courseWorkload:           "Charge de travail (durée ISO 8601 : PT22H)"
+    aggregateRating_ratingValue:                Note moyenne
+    aggregateRating_ratingCount:                Nombre de notes
+    aggregateRating_reviewCount:                "Nombre d'avis"
+    aggregateRating_bestRating:                 Note maximale
+    aggregateRating_worstRating:                Note minimale
+    identifier:                                 Identifiant
+    keywords:                                   Mots-clés
+    license:                                    URL de la licence
+    creator:                                    Créateur
+    funder:                                     Financeur
+    version:                                    Version
+    temporalCoverage:                           "Couverture temporelle (ISO 8601 : 2020/2026)"
+    spatialCoverage:                            Couverture géographique
+    measurementTechnique:                       Technique de mesure
+    distribution_contentUrl:                    "Téléchargement : URL du fichier"
+    distribution_encodingFormat:                "Téléchargement : format (text/csv)"
+    text:                                       Texte
+    isPartOf:                                   URL du forum
+    comment:                                    Commentaires
+    itemReviewed:                               Employeur
+    itemReviewed_sameAs:                        "URL de l'employeur"
+    startDate:                                  Date de début
+    endDate:                                    Date de fin
+    eventStatus:                                "Statut (https://schema.org/EventScheduled, EventCancelled…)"
+    eventAttendanceMode:                        "Mode de participation (https://schema.org/OfflineEventAttendanceMode…)"
+    location_name:                              "Lieu : nom"
+    location_url:                               "Lieu : URL (événement en ligne)"
+    offers_availability:                        "Offre : disponibilité (https://schema.org/InStock…)"
+    offers_url:                                 "Offre : URL"
+    offers_validFrom:                           "Offre : en vente à partir du"
+    organizer:                                  Organisateur
+    organizer_url:                              "URL de l'organisateur"
+    performer:                                  Artiste ou intervenant
+    location_address_streetAddress:             "Lieu : rue"
+    location_address_postalCode:                "Lieu : code postal"
+    location_address_addressLocality:           "Lieu : ville"
+    location_address_addressRegion:             "Lieu : région"
+    location_address_addressCountry:            "Lieu : pays (FR)"
+    totalTime:                                  "Durée totale (durée ISO 8601 : PT1H30M)"
+    estimatedCost_currency:                     "Coût estimé : devise"
+    estimatedCost_value:                        "Coût estimé : montant"
+    supply:                                     Fournitures
+    tool:                                       Outils
+    step:                                       Étapes
+    contentUrl:                                 URL du fichier
+    caption:                                    Légende
+    acquireLicensePage:                         URL de la page pour obtenir une licence
+    creditText:                                 Crédit
+    copyrightNotice:                            Mention de copyright
+    title:                                      Intitulé
+    datePosted:                                 Date de publication
+    validThrough:                               "Valable jusqu'au"
+    hiringOrganization:                         Employeur
+    hiringOrganization_sameAs:                  "URL de l'employeur"
+    hiringOrganization_logo:                    "Logo de l'employeur"
+    jobLocationType:                            Télétravail (TELECOMMUTE)
+    applicantLocationRequirements_name:         Pays des candidats (télétravail)
+    employmentType:                             Type de contrat (FULL_TIME, PART_TIME, CONTRACTOR…)
+    baseSalary_currency:                        "Salaire : devise"
+    baseSalary_value_value:                     "Salaire : montant"
+    baseSalary_value_minValue:                  "Salaire : minimum"
+    baseSalary_value_maxValue:                  "Salaire : maximum"
+    baseSalary_value_unitText:                  "Salaire : unité (HOUR, MONTH, YEAR)"
+    identifier_name:                            "Identifiant : nom de l'organisation"
+    identifier_value:                           "Identifiant : valeur"
+    directApply:                                Candidature directe sur le site
+    jobLocation_address_streetAddress:          "Lieu de travail : rue"
+    jobLocation_address_postalCode:             "Lieu de travail : code postal"
+    jobLocation_address_addressLocality:        "Lieu de travail : ville"
+    jobLocation_address_addressRegion:          "Lieu de travail : région"
+    jobLocation_address_addressCountry:         "Lieu de travail : pays (FR)"
+    priceRange:                                 Gamme de prix (€€)
+    geo_latitude:                               Latitude
+    geo_longitude:                              Longitude
+    hasMap:                                     URL du plan
+    openingHoursSpecification:                  "Horaires d'ouverture"
+    dayOfWeek:                                  "Jour (Monday… ou https://schema.org/Monday)"
+    opens:                                      "Ouverture (09:00)"
+    closes:                                     "Fermeture (18:00)"
+    validFrom:                                  Valable à partir du
+    servesCuisine:                              Cuisine (restaurant)
+    menu:                                       URL du menu (restaurant)
+    acceptsReservations:                        Accepte les réservations (restaurant)
+    address_streetAddress:                      Rue
+    address_postalCode:                         Code postal
+    address_addressLocality:                    Ville
+    address_addressRegion:                      Région
+    address_addressCountry:                     Pays (FR)
+    usageInfo:                                  URL de la politique de confidentialité
+    assesses:                                   Types de problèmes résolus
+    learningResourceType:                       Type de ressource pédagogique (« Math solver »)
+    potentialAction_target:                     "URL du solveur ({math_expression_string})"
+    potentialAction_mathExpression-input:       "Saisie de l'expression (fixe)"
+    potentialAction_eduQuestionType:            "Types de problèmes de l'action"
+    dateCreated:                                Date de création
+    director:                                   Réalisateur
+    duration:                                   "Durée (ISO 8601 : PT1H54M)"
+    genre:                                      Genre
+    itemOffered_type:                           "Type de l'élément proposé (Product, Service…)"
+    itemOffered_name:                           "Nom de l'élément proposé"
+    price:                                      Prix
+    priceCurrency:                              Devise (EUR)
+    lowPrice:                                   Prix le plus bas
+    highPrice:                                  Prix le plus haut
+    offerCount:                                 "Nombre d'offres"
+    availability:                               "Disponibilité (https://schema.org/InStock…)"
+    itemCondition:                              "État (https://schema.org/NewCondition…)"
+    priceValidUntil:                            "Prix valable jusqu'au"
+    seller:                                     Vendeur
+    givenName:                                  Prénom
+    familyName:                                 Nom de famille
+    jobTitle:                                   Fonction
+    worksFor:                                   Travaille pour
+    sku:                                        Référence (SKU)
+    gtin:                                       GTIN (EAN)
+    mpn:                                        Référence fabricant (MPN)
+    brand_name:                                 Marque
+    color:                                      Couleur
+    material:                                   Matière
+    offers_priceValidUntil:                     "Offre : prix valable jusqu'au"
+    offers_itemCondition:                       "Offre : état (https://schema.org/NewCondition…)"
+    offers_seller:                              "Offre : vendeur"
+    offers_shippingDetails_shippingRate_value:  "Livraison : coût"
+    offers_shippingDetails_shippingRate_currency: "Livraison : devise"
+    offers_shippingDetails_shippingDestination_addressCountry: "Livraison : pays (FR)"
+    offers_hasMerchantReturnPolicy_applicableCountry: "Retours : pays (FR)"
+    offers_hasMerchantReturnPolicy_returnPolicyCategory: "Retours : politique (https://schema.org/MerchantReturnFiniteReturnWindow…)"
+    offers_hasMerchantReturnPolicy_merchantReturnDays: "Retours : nombre de jours"
+    offers_hasMerchantReturnPolicy_returnMethod: "Retours : méthode (https://schema.org/ReturnByMail…)"
+    offers_hasMerchantReturnPolicy_returnFees:  "Retours : frais (https://schema.org/FreeReturn…)"
+    mainEntity_type:                            Type du profil (Person, Organization)
+    mainEntity_name:                            Nom
+    mainEntity_alternateName:                   Autre nom (pseudo)
+    mainEntity_identifier:                      Identifiant
+    mainEntity_description:                     Description
+    mainEntity_image:                           Image
+    mainEntity_sameAs:                          Autres profils (sameAs)
+    mainEntity_text:                            "Question : texte"
+    mainEntity_answerCount:                     "Question : nombre de réponses"
+    mainEntity_author:                          "Question : auteur"
+    mainEntity_datePublished:                   "Question : date"
+    mainEntity_acceptedAnswer_text:             "Réponse acceptée : texte"
+    mainEntity_acceptedAnswer_author:           "Réponse acceptée : auteur"
+    mainEntity_acceptedAnswer_datePublished:    "Réponse acceptée : date"
+    mainEntity_acceptedAnswer_url:              "Réponse acceptée : URL"
+    mainEntity_acceptedAnswer_upvoteCount:      "Réponse acceptée : votes"
+    mainEntity_suggestedAnswer:                 Réponses suggérées
+    upvoteCount:                                Votes
+    about_name:                                 Sujet
+    educationalLevel:                           Niveau
+    hasPart:                                    Questions
+    eduQuestionType:                            Type de question (Flashcard)
+    prepTime:                                   "Temps de préparation (ISO 8601 : PT20M)"
+    cookTime:                                   "Temps de cuisson (ISO 8601 : PT1H)"
+    recipeYield:                                Rendement (4 personnes)
+    recipeIngredient:                           Ingrédients (un par ligne)
+    recipeCategory:                             Catégorie (dessert)
+    recipeCuisine:                              Cuisine (française)
+    nutrition_calories:                         Calories (270 calories)
+    recipeInstructions:                         Étapes
+    reviewBody:                                 "Texte de l'avis"
+    serviceType:                                Type de service
+    areaServed:                                 Zone desservie
+    applicationCategory:                        Catégorie (GameApplication, BusinessApplication…)
+    operatingSystem:                            "Système d'exploitation"
+    latitude:                                   Latitude
+    longitude:                                  Longitude
+    additionalType:                             Type complémentaire (maison, appartement…)
+    checkinTime:                                "Heure d'arrivée"
+    checkoutTime:                               Heure de départ
+    knowsLanguage:                              Langues parlées
+    containsPlace_additionalType:               "Logement : type (EntirePlace, PrivateRoom…)"
+    containsPlace_occupancy_value:              "Logement : nombre maximal de voyageurs"
+    containsPlace_numberOfBedrooms:             "Logement : chambres"
+    containsPlace_numberOfBathroomsTotal:       "Logement : salles de bain"
+    containsPlace_numberOfRooms:                "Logement : pièces"
+    containsPlace_floorSize_value:              "Logement : surface"
+    containsPlace_floorSize_unitCode:           "Logement : unité de surface (MTK, FTK)"
+    thumbnailUrl:                               Miniature
+    uploadDate:                                 Date de mise en ligne
+    embedUrl:                                   URL du lecteur
+    expires:                                    "Date d'expiration"
+  sources:
+    default:                                    Par défaut du type
+    variable:                                   Variable
+    text:                                       Texte
+    automatic:                                  Automatique
+    empty:                                      Vide (non envoyée)
+  variable_groups:
+    page:                                       Page
+    object:                                     Objet
+    site:                                       Site
+    item:                                       Élément de la liste
+  variables:
+    page:
+      url:                                      URL de la page
+      title:                                    Titre SEO
+      description:                              Description SEO
+      name:                                     Nom de la page
+      language:                                 Langue
+      homepageUrl:                              "URL de l'accueil"
+      image:                                    Image de partage
+    site:
+      name:                                     Nom du site
+      url:                                      URL du site
+      logo:                                     Logo
+      sameAs:                                   Profils sociaux
+  preview:
+    empty:                                      Aucune page ne peut encore afficher ces données structurées.
+    page:                                       "Page de l'aperçu :"
+    missing:                                    "Propriétés obligatoires sans valeur :"
+    noValue:                                    "Aucune propriété n'a de valeur sur cette page."
+    googleTest:                                 Tester dans Google
+    truncated:                                  "(vérifié sur les %limit% premières pages de chaque contexte seulement)"
+  default:
+    badge:                                      Par défaut
+    customize:                                  Personnaliser
+    replacedBy:                                 "%type% (remplacé par : %target%, %domain%)"
+    flash:
+      unknown:                                  "Cette donnée structurée par défaut n'existe pas ou est déjà personnalisée."
+      customized:                               "La donnée structurée par défaut est copiée : modifiez-la ici."
+  labels:
+    required:                                   "%label% *"
+    relationField:                              "%relation% › %field%"
+    variable:                                   "%label% (%variable%)"
+    withDefault:                                "%label% (%default%)"
+    withSubType:                                "%type% (%subType%)"
+    page:                                       "URL : %name% (%context%)"
+    pageChoice:                                 "%context% - %path%"
+    pages:                                      "%type% : %pages%"
+    morePages:                                  "%pages% (+%count%)"
+    urlPending:                                 "URL à choisir : %name%"
+    objectChoice:                               "%type% - %name% (%id%)"
+    classObjectChoice:                          "%name% (%id%)"
+    entityChoice:                               "%label% (%id%)"
+  objectLink:
+    count:                                      "Types de données structurées activés pour cette page : %count%"
+    button:                                     Gérer les données structurées
+  flash:
+    duplicated:
+      site:                                     "La copie est désactivée : changez son domaine avant de l'activer."
+      class:                                    "La copie est désactivée : choisissez ses pages ou changez son domaine avant de l'activer."
+      pages:                                    "La copie est désactivée : changez ses pages avant de l'activer."
+      pagesOrDomain:                            "La copie est désactivée : changez ses pages ou son domaine avant de l'activer."
+      url:                                      "La copie est désactivée : choisissez une autre URL de la page avant de l'activer."

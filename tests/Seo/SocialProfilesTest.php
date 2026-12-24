@@ -15,16 +15,22 @@ namespace Austral\SeoBundle\Tests\Seo;
 
 use Austral\SeoBundle\Context\UrlContext;
 use Austral\SeoBundle\Context\UrlContextSettings;
+use Austral\SeoBundle\JsonLd\Variable\SeoSiteVariableProvider;
+use Austral\SeoBundle\JsonLd\Variable\SiteVariables;
+use Austral\SeoBundle\Routing\UrlGenerator;
 use Austral\SeoBundle\Seo\SocialProfiles;
 use Austral\SeoBundle\Tests\Fixtures\MultiDomainUrlContextProvider;
-use Austral\SeoBundle\Tests\Fixtures\TestSocialProfileProvider;
+use Austral\SeoBundle\Tests\Fixtures\SeoKit;
+use Austral\SeoBundle\Tests\Fixtures\TestRouter;
+use Austral\SeoBundle\Tests\Fixtures\TestSiteVariableProvider;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The social profiles of the site of a context: the http(s) URLs of the provider without duplicates, the @account of
- * the first X (Twitter) profile, the name of the organization (the provider, else the title suffix of the context).
+ * The social profiles of the site of a context, read from the variables of the site (SiteVariables): the http(s) URLs
+ * of site.sameAs without duplicates, the @account of the first X (Twitter) profile, the name of the organization
+ * (site.name: a provider, else the title suffix of the context given by seo-bundle).
  */
 #[CoversClass(SocialProfiles::class)]
 final class SocialProfilesTest extends TestCase
@@ -36,47 +42,49 @@ final class SocialProfilesTest extends TestCase
   {
     $context = new UrlContext('a', 'fr');
     $contextProvider = new MultiDomainUrlContextProvider([$context]);
-    $profiles = new SocialProfiles($contextProvider);
+    $profiles = $this->profiles($contextProvider);
 
     self::assertSame([], $profiles->urls($context));
     self::assertNull($profiles->twitterAccount($context));
     self::assertNull($profiles->organizationName($context));
 
     $contextProvider->settings[$context->getKey()] = new UrlContextSettings(true, true, '| My site');
-    self::assertSame('My site', $profiles->organizationName($context));
+    self::assertSame('My site', $this->profiles($contextProvider)->organizationName($context));
   }
 
   /**
-   * The provider is a closure (!service_closure): called only when the profiles are read, once; a closure that
-   * gives no provider (the optional service is missing) is no provider.
+   * The providers are read only when the profiles are read (not with SocialProfiles), once by context until
+   * kernel.reset.
    */
-  public function testTheProviderIsCreatedOnFirstUseOnly(): void
+  public function testTheProvidersAreReadOnFirstUseOnly(): void
   {
     $context = new UrlContext(null, 'en');
-    $calls = 0;
-    $provider = new TestSocialProfileProvider(['https://x.com/austral'], 'Austral');
-    $profiles = new SocialProfiles(new MultiDomainUrlContextProvider([$context]), static function () use (&$calls, $provider): TestSocialProfileProvider {
-      ++$calls;
+    $created = 0;
+    $provider = new TestSiteVariableProvider(['https://x.com/austral'], 'Austral');
+    $providers = (static function () use (&$created, $provider): \Generator {
+      ++$created;
+      yield $provider;
+    })();
+    $profiles = new SocialProfiles(new SiteVariables($providers));
 
-      return $provider;
-    });
-
-    self::assertSame(0, $calls, 'Not created with SocialProfiles.');
+    self::assertSame(0, $created, 'Not created with SocialProfiles.');
     self::assertSame(['https://x.com/austral'], $profiles->urls($context));
     self::assertSame('@austral', $profiles->twitterAccount($context));
     self::assertSame('Austral', $profiles->organizationName($context));
-    self::assertSame(1, $calls);
+    self::assertSame(1, $created);
+    self::assertCount(1, $provider->contexts, 'Asked once for the context.');
+  }
 
-    $calls = 0;
-    $withoutService = new SocialProfiles(new MultiDomainUrlContextProvider([$context]), static function () use (&$calls): ?TestSocialProfileProvider {
-      ++$calls;
+  /**
+   * A provider that gives a single URL (not a list) or values that are not strings: the strings only.
+   */
+  public function testTheValueOfTheProfilesIsChecked(): void
+  {
+    $context = new UrlContext(null, 'en');
 
-      return null;
-    });
-    self::assertSame([], $withoutService->urls($context));
-    self::assertNull($withoutService->twitterAccount($context));
-    self::assertNull($withoutService->organizationName($context));
-    self::assertSame(1, $calls, 'A missing provider is not asked for again.');
+    self::assertSame(['https://x.com/austral'], new SocialProfiles(new SiteVariables([new TestSiteVariableProvider([], null, ['site.sameAs' => 'https://x.com/austral'])]))->urls($context));
+    self::assertSame(['https://x.com/austral'], new SocialProfiles(new SiteVariables([new TestSiteVariableProvider([], null, ['site.sameAs' => [42, null, ['https://a.test'], 'https://x.com/austral']])]))->urls($context));
+    self::assertNull(new SocialProfiles(new SiteVariables([new TestSiteVariableProvider([], null, ['site.name' => ['Austral']])]))->organizationName($context));
   }
 
   /**
@@ -86,7 +94,7 @@ final class SocialProfilesTest extends TestCase
   public function testOnlyTheHttpUrlsWithoutDuplicates(): void
   {
     $context = new UrlContext('a', 'fr');
-    $provider = new TestSocialProfileProvider([
+    $provider = new TestSiteVariableProvider([
       ' https://www.facebook.com/austral ',
       'https://www.facebook.com/austral',
       'http://www.linkedin.com/company/austral',
@@ -112,7 +120,7 @@ final class SocialProfilesTest extends TestCase
       'http://',
       'https://www.unicode.test/café',
     ]);
-    $profiles = new SocialProfiles(new MultiDomainUrlContextProvider([$context]), $provider->closure());
+    $profiles = new SocialProfiles(new SiteVariables([$provider]));
 
     self::assertSame([
       'https://www.facebook.com/austral',
@@ -152,7 +160,7 @@ final class SocialProfilesTest extends TestCase
   public function testTheTwitterAccount(string $url, ?string $account): void
   {
     $context = new UrlContext(null, 'en');
-    $profiles = new SocialProfiles(new MultiDomainUrlContextProvider([$context]), new TestSocialProfileProvider([$url])->closure());
+    $profiles = new SocialProfiles(new SiteVariables([new TestSiteVariableProvider([$url])]));
 
     self::assertSame($account, $profiles->twitterAccount($context));
   }
@@ -163,32 +171,31 @@ final class SocialProfilesTest extends TestCase
   public function testTheTwitterAccountOfTheFirstXProfile(): void
   {
     $context = new UrlContext(null, 'en');
-    $profiles = new SocialProfiles(new MultiDomainUrlContextProvider([$context]), new TestSocialProfileProvider([
+    $profiles = new SocialProfiles(new SiteVariables([new TestSiteVariableProvider([
       'https://www.facebook.com/austral',
       'https://x.com/home',
       'https://x.com/first',
       'https://twitter.com/second',
-    ])->closure());
+    ])]));
 
     self::assertSame('@first', $profiles->twitterAccount($context));
   }
 
   /**
-   * The name of the provider, trimmed, wins over the title suffix.
+   * The name of the first provider, trimmed, wins over the title suffix; a blank name lets the next one give it.
    */
   public function testTheNameOfTheProvider(): void
   {
     $context = new UrlContext('a', 'fr');
     $contextProvider = new MultiDomainUrlContextProvider([$context]);
     $contextProvider->settings[$context->getKey()] = new UrlContextSettings(true, true, '| My site');
-    $provider = new TestSocialProfileProvider([], ' Austral ');
-    $profiles = new SocialProfiles($contextProvider, $provider->closure());
+    $provider = new TestSiteVariableProvider([], ' Austral ');
 
-    self::assertSame('Austral', $profiles->organizationName($context));
+    self::assertSame('Austral', $this->profiles($contextProvider, $provider)->organizationName($context));
     self::assertSame([$context], $provider->contexts);
 
     $provider->name = '   ';
-    self::assertSame('My site', $profiles->organizationName($context), 'A blank name is no name.');
+    self::assertSame('My site', $this->profiles($contextProvider, $provider)->organizationName($context), 'A blank name is no name.');
   }
 
   /**
@@ -214,8 +221,19 @@ final class SocialProfilesTest extends TestCase
     $contextProvider = new MultiDomainUrlContextProvider([$context, new UrlContext('b', 'fr')]);
     $contextProvider->settings[$context->getKey()] = new UrlContextSettings(true, true, $titleSuffix, $titleSuffixHomepage);
     $contextProvider->settings['domain-b_fr'] = new UrlContextSettings(true, true, '| Other site');
-    $profiles = new SocialProfiles($contextProvider, new TestSocialProfileProvider()->closure());
 
-    self::assertSame($name, $profiles->organizationName($context));
+    self::assertSame($name, $this->profiles($contextProvider, new TestSiteVariableProvider())->organizationName($context));
+  }
+
+  /**
+   * The social profiles on the variables of the providers given, then of seo-bundle (the title suffix), as the
+   * container gives them.
+   */
+  private function profiles(MultiDomainUrlContextProvider $contextProvider, TestSiteVariableProvider ...$providers): SocialProfiles
+  {
+    $kit = new SeoKit([], $contextProvider);
+    $urlGenerator = new UrlGenerator(TestRouter::create(), $kit->requestStack, $kit->index, $contextProvider, $kit->registry, $kit->configuration);
+
+    return new SocialProfiles(new SiteVariables([...$providers, new SeoSiteVariableProvider($contextProvider, $urlGenerator)]));
   }
 }

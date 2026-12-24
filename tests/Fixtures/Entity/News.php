@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Austral\SeoBundle\Tests\Fixtures\Entity;
 
 use Austral\EntityBundle\Entity\Entity;
+use Austral\SeoBundle\Attribute\JsonLd;
 use Austral\SeoBundle\Attribute\UrlParameterObject;
 use Austral\SeoBundle\Entity\Interfaces\TreePageInterface;
 use Austral\SeoBundle\Entity\Traits\TreePageParentTrait;
@@ -23,7 +24,8 @@ use Ramsey\Uuid\Uuid;
 
 /**
  * News of the tests: its own route and key of internal link, its name by __toString(). Its parent page is given by
- * another bundle (TreePageParentTrait, TreePageParentEvent): without listener, a URL without parent page.
+ * another bundle (TreePageParentTrait, TreePageParentEvent): without listener, a URL without parent page. Its JSON-LD
+ * by default is written by the developer (#[JsonLd]).
  *
  * @extends Entity<object>
  *
@@ -32,6 +34,7 @@ use Ramsey\Uuid\Uuid;
 #[ORM\Table(name: 'test_news')]
 #[ORM\Entity]
 #[UrlParameterObject(keyForObjectLink: 'Actuality', route: 'test_news')]
+#[JsonLd('NewsArticle', ['headline' => '%object.title%', 'author' => 'The newsroom'])]
 class News extends Entity implements TreePageInterface, \Stringable
 {
   /** @use TreePageParentTrait<object> */

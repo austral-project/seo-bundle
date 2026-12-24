@@ -55,6 +55,18 @@ services:
     alias:  Austral\SeoBundle\EntityManager\PasswordListEntityManager
     public: true
 
+  Austral\SeoBundle\EntityManager\JsonLdMappingEntityManager:
+    arguments:
+      $doctrineEntityManager: '@doctrine.orm.entity_manager'
+      $eventDispatcher:       '@event_dispatcher'
+      $class:                 '%austral.entity.json_ld_mapping.class%'
+      $requestStack:          '@request_stack'
+      $defaultLanguage:       '%kernel.default_locale%'
+      $mappingObjectClass:    '%austral.entity.json_ld_mapping_object.class%'
+  austral.entity_manager.json_ld_mapping:
+    alias:  Austral\SeoBundle\EntityManager\JsonLdMappingEntityManager
+    public: true
+
   ##### Index of the URLs by context, in the tag-aware pool of cache-bundle when the cache is enabled
   Austral\SeoBundle\Index\UrlIndex:
     arguments:
@@ -140,16 +152,31 @@ services:
   Austral\Contracts\Link\LinkResolverInterface:
     alias:  Austral\SeoBundle\Routing\LinkResolver
 
-  ##### Social profiles of the site: SocialProfileProviderInterface is optional, implemented by website-bundle or the
-  ##### application (alias of the interface)
-  ##### (lazy: the provider is created only when the profiles are read, not with SeoMetadata on every page)
+  ##### Variables of the site ("%site.…%"): SiteVariableProviderInterface, tag austral_seo.site_variable_provider (by
+  ##### priority; website-bundle, domain-bundle or the application), seo-bundle giving what its configuration knows
+  ##### (lazy: the providers are created only when the variables are read)
+  Austral\SeoBundle\JsonLd\Variable\SiteVariables:
+    arguments:
+      $providers: !tagged_iterator austral_seo.site_variable_provider
+      $logger:    '@?logger'
+    tags:
+      - { name: kernel.reset, method: reset }
+      - { name: monolog.logger, channel: austral_seo }
+
+  Austral\SeoBundle\JsonLd\Variable\SeoSiteVariableProvider:
+    arguments:
+      $urlContextProvider: '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $urlGenerator:       '@Austral\SeoBundle\Routing\UrlGenerator'
+    tags:
+      - { name: austral_seo.site_variable_provider, priority: -100 }
+
+  ##### Social profiles of the site (twitter:site): the variables site.sameAs and site.name
   Austral\SeoBundle\Seo\SocialProfiles:
     arguments:
-      $urlContextProvider:    '@Austral\SeoBundle\Context\UrlContextProviderInterface'
-      $socialProfileProvider: !service_closure '@?Austral\SeoBundle\Seo\SocialProfileProviderInterface'
+      $siteVariables: '@Austral\SeoBundle\JsonLd\Variable\SiteVariables'
 
   ##### JSON-LD of the page: the nodes of the providers (JsonLdProviderInterface, tag austral_seo.json_ld_provider,
-  ##### autoconfigured) in one graph; the Organization and the WebSite of the site on the homepage
+  ##### autoconfigured) in one graph
   Austral\SeoBundle\JsonLd\JsonLdCollector:
     arguments:
       $providers: !tagged_iterator austral_seo.json_ld_provider
@@ -158,11 +185,233 @@ services:
       - { name: kernel.reset, method: reset }
       - { name: monolog.logger, channel: austral_seo }
 
-  Austral\SeoBundle\JsonLd\Provider\OrganizationJsonLdProvider:
+  ##### Catalog of the JSON-LD types (tag austral_seo.json_ld_type), disabled by key in austral_seo.json_ld.types
+  Austral\SeoBundle\JsonLd\Catalog\JsonLdTypeRegistry:
     arguments:
-      $socialProfiles: '@Austral\SeoBundle\Seo\SocialProfiles'
+      $types:            !tagged_iterator austral_seo.json_ld_type
+      $seoConfiguration: '@Austral\SeoBundle\Configuration\SeoConfiguration'
+
+  Austral\SeoBundle\JsonLd\Type\WebSiteType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\OrganizationType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\WebPageType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\BreadcrumbListType:
+    arguments:
+      $urlIndex:     '@Austral\SeoBundle\Index\UrlIndex'
+      $urlGenerator: '@Austral\SeoBundle\Routing\UrlGenerator'
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\ArticleType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\ItemListType:
+    arguments:
+      $urlIndex:     '@Austral\SeoBundle\Index\UrlIndex'
+      $urlGenerator: '@Austral\SeoBundle\Routing\UrlGenerator'
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\FaqPageType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\CourseType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\DatasetType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\DiscussionForumPostingType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\QuizType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\EmployerAggregateRatingType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\EventType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\ImageObjectType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\JobPostingType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\LocalBusinessType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\MathSolverType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\MovieType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\ProductType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\ProfilePageType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\QaPageType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\RecipeType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\ReviewType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\AggregateRatingType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\SoftwareApplicationType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\VacationRentalType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\VideoObjectType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\PersonType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\ServiceType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\PlaceType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\OfferType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\BrandType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\HowToType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\ClaimReviewType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  Austral\SeoBundle\JsonLd\Type\BookType:
+    tags:
+      - { name: austral_seo.json_ld_type }
+
+  ##### Variables of the JSON-LD ("%page.…%", "%object.…%", "%site.…%", "%item.…%"): a closed list by type of page,
+  ##### resolved with PropertyAccess on that list only
+  Austral\SeoBundle\JsonLd\Variable\ObjectVariableDiscoverer:
+    arguments:
+      $entityManager:   '@doctrine.orm.entity_manager'
+      $mapping:         '@austral.entity.mapping'
+      $eventDispatcher: '@event_dispatcher'
+
+  Austral\SeoBundle\JsonLd\Variable\VariableCatalog:
+    arguments:
+      $objectVariableDiscoverer: '@Austral\SeoBundle\JsonLd\Variable\ObjectVariableDiscoverer'
+      $siteVariables:            '@Austral\SeoBundle\JsonLd\Variable\SiteVariables'
+
+  Austral\SeoBundle\JsonLd\Variable\TemplateParser: ~
+
+  Austral\SeoBundle\JsonLd\Variable\VariableResolver:
+    arguments:
+      $variableCatalog:    '@Austral\SeoBundle\JsonLd\Variable\VariableCatalog'
+      $siteVariables:      '@Austral\SeoBundle\JsonLd\Variable\SiteVariables'
+      $fileLinkGenerator:  '@?austral.entity_file.link.generator'
+      $propertyAccessor:   '@?property_accessor'
+      $urlIndex:           '@Austral\SeoBundle\Index\UrlIndex'
+      $urlObjectRegistry:  '@Austral\SeoBundle\Mapping\UrlObjectRegistry'
+      $urlContextProvider: '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+
+  ##### Mappings of the JSON-LD: attributes #[JsonLd], module "Structured data", mappings of the pages
+  Austral\SeoBundle\JsonLd\Mapping\MappingResolver:
+    arguments:
+      $typeRegistry:               '@Austral\SeoBundle\JsonLd\Catalog\JsonLdTypeRegistry'
+      $jsonLdMappingEntityManager: '@Austral\SeoBundle\EntityManager\JsonLdMappingEntityManager'
+      $templateParser:             '@Austral\SeoBundle\JsonLd\Variable\TemplateParser'
+      $variableCatalog:            '@Austral\SeoBundle\JsonLd\Variable\VariableCatalog'
+      $logger:                     '@?logger'
+    tags:
+      - { name: kernel.reset, method: reset }
+      - { name: monolog.logger, channel: austral_seo }
+
+  # The list shown by the page, given by its controller (public: used outside of the bundle)
+  Austral\SeoBundle\JsonLd\Mapping\JsonLdItemList:
+    tags:
+      - { name: kernel.reset, method: reset }
+  austral.seo.json_ld_item_list:
+    alias:  Austral\SeoBundle\JsonLd\Mapping\JsonLdItemList
+    public: true
+
+  # The lists of the pages: the controller (JsonLdItemList), then the resolvers (tag
+  # austral_seo.json_ld_item_list_resolver, by priority: ItemListResolverInterface), then the source of the admin
+  Austral\SeoBundle\JsonLd\Mapping\ItemListLoader:
+    arguments:
+      $jsonLdItemList:           '@Austral\SeoBundle\JsonLd\Mapping\JsonLdItemList'
+      $urlIndex:                 '@Austral\SeoBundle\Index\UrlIndex'
+      $urlObjectRegistry:        '@Austral\SeoBundle\Mapping\UrlObjectRegistry'
+      $objectVariableDiscoverer: '@Austral\SeoBundle\JsonLd\Variable\ObjectVariableDiscoverer'
+      $entityManager:            '@doctrine.orm.entity_manager'
+      $itemListResolvers:        !tagged_iterator austral_seo.json_ld_item_list_resolver
+      $logger:                   '@?logger'
+    tags:
+      - { name: monolog.logger, channel: austral_seo }
+
+  Austral\SeoBundle\JsonLd\Mapping\JsonLdNodeBuilder:
+    arguments:
+      $variableResolver: '@Austral\SeoBundle\JsonLd\Variable\VariableResolver'
+      $variableCatalog:  '@Austral\SeoBundle\JsonLd\Variable\VariableCatalog'
+      $templateParser:   '@Austral\SeoBundle\JsonLd\Variable\TemplateParser'
+      $itemListLoader:   '@Austral\SeoBundle\JsonLd\Mapping\ItemListLoader'
+
+  Austral\SeoBundle\JsonLd\Provider\MappedJsonLdProvider:
+    arguments:
+      $mappingResolver: '@Austral\SeoBundle\JsonLd\Mapping\MappingResolver'
+      $typeRegistry:    '@Austral\SeoBundle\JsonLd\Catalog\JsonLdTypeRegistry'
+      $nodeBuilder:     '@Austral\SeoBundle\JsonLd\Mapping\JsonLdNodeBuilder'
+      $logger:          '@?logger'
     tags:
       - { name: austral_seo.json_ld_provider, priority: -100 }
+      - { name: monolog.logger, channel: austral_seo }
 
   ##### SEO of the page: metadata, component Austral:SeoHead, functions austral_path / austral_url
   Austral\SeoBundle\Seo\SeoMetadata:
@@ -267,5 +516,13 @@ services:
   Austral\SeoBundle\Validator\AllowedDomainValidator:
     arguments:
       $seoConfiguration: '@Austral\SeoBundle\Configuration\SeoConfiguration'
+    tags:
+      - { name: validator.constraint_validator }
+
+  ##### Validator of the variables of the templates of the JSON-LD (closed list of the type of page)
+  Austral\SeoBundle\Validator\KnownVariablesValidator:
+    arguments:
+      $variableCatalog: '@Austral\SeoBundle\JsonLd\Variable\VariableCatalog'
+      $templateParser:  '@Austral\SeoBundle\JsonLd\Variable\TemplateParser'
     tags:
       - { name: validator.constraint_validator }

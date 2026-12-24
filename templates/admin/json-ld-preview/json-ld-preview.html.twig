@@ -1,0 +1,51 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # Preview of the JSON-LD of a mapping (TemplateField "jsonLdPreview" of JsonLdMappingAdmin), built on a real page.
+ # Variables: preview (null when no page can show it; else json: the JSON-LD, escaped here; missing: the required
+ # properties without value; url: the absolute URL of the page; testUrl: the test of the rich results of Google,
+ # null for a page that is not published), statistics (pages: the pages concerned; missing: the pages with a required
+ # property without value; truncated: checked on the first statisticsLimit pages of each context only), computed when
+ # the form is opened.
+ # Override it in templates/bundles/AustralSeoBundle/admin/json-ld-preview/json-ld-preview.html.twig.
+ #}
+{%- trans_default_domain 'austral' -%}
+<div class="field-row field-row-template field-row-json-ld-preview">
+  <dl class="austral-admin-details">
+    <dt>{{ 'fields.jsonLdPages.entitled'|trans }}</dt>
+    <dd>{{ statistics.pages }}</dd>
+    <dt>{{ 'fields.jsonLdPagesMissing.entitled'|trans }}</dt>
+    <dd>
+      {{- statistics.missing -}}
+      {%- if statistics.truncated %} {{ 'json_ld.preview.truncated'|trans({'%limit%': statisticsLimit}) }}{% endif -%}
+    </dd>
+  </dl>
+  {%- if preview is null -%}
+    <twig:Austral:Text value="{{ 'json_ld.preview.empty'|trans|e }}"/>
+  {%- else -%}
+    {%- if preview.url -%}
+      <twig:Austral:Text value="{{ 'json_ld.preview.page'|trans|e }}"/>
+      <code class="austral-admin-code">{{ preview.url }}</code>
+    {%- endif -%}
+    {%- if preview.missing is not empty -%}
+      <twig:Austral:Text value="{{ 'json_ld.preview.missing'|trans|e }}"/>
+      <ul class="austral-admin-code-list">
+        {%- for property in preview.missing -%}
+          <li><code class="austral-admin-code">{{ property }}</code></li>
+        {%- endfor -%}
+      </ul>
+    {%- endif -%}
+    {%- if preview.json is not empty -%}
+      <pre class="austral-admin-code">{{ preview.json }}</pre>
+    {%- else -%}
+      <twig:Austral:Text value="{{ 'json_ld.preview.noValue'|trans|e }}"/>
+    {%- endif -%}
+    {%- if preview.testUrl -%}
+      <twig:Austral:Button href="{{ preview.testUrl }}" entitled="{{ 'json_ld.preview.googleTest'|trans({}, 'austral') }}" theme="ghost" size="sm" isInternal="{{ false }}" target="_blank" rel="noopener noreferrer">
+        <twig:block name="picto"><twig:Austral:Picto name="austral-picto/eye"/></twig:block>
+      </twig:Austral:Button>
+    {%- endif -%}
+  {%- endif -%}
+</div>

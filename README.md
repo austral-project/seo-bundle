@@ -6,7 +6,8 @@
 [![Symfony](https://img.shields.io/badge/symfony-7.4-black)](https://symfony.com/releases/7.4)
 [![License](https://img.shields.io/github/license/austral-project/seo-bundle)](LICENSE)
 
-URLs, redirections, SEO, sitemap, robots.txt and protection of the pages of the Austral entities.
+URLs, redirections, SEO, structured data (JSON-LD), sitemap, robots.txt and protection of the pages of the Austral
+entities.
 
 > This bundle is part of [Austral](https://github.com/austral-project), a modular back office and CMS for Symfony.
 
@@ -16,9 +17,11 @@ URLs, redirections, SEO, sitemap, robots.txt and protection of the pages of the 
 - Symfony 7.4
 - Doctrine ORM 3
 - [austral/cache-bundle](https://github.com/austral-project/cache-bundle), [austral/entity-bundle](https://github.com/austral-project/entity-bundle),
-  [austral/entity-file-bundle](https://github.com/austral-project/entity-file-bundle) and
+  [austral/entity-file-bundle](https://github.com/austral-project/entity-file-bundle),
+  [austral/entity-translate-bundle](https://github.com/austral-project/entity-translate-bundle) and
   [austral/http-bundle](https://github.com/austral-project/http-bundle) 4.x
-- `symfony/rate-limiter`, `symfony/security-csrf` and `symfony/ux-twig-component` (installed with the bundle)
+- `symfony/event-dispatcher`, `symfony/property-access`, `symfony/rate-limiter`, `symfony/security-csrf` and
+  `symfony/ux-twig-component` (installed with the bundle)
 
 Optional: [austral/admin-bundle](https://github.com/austral-project/admin-bundle) 4 (modules and SEO of the forms),
 [austral/domain-bundle](https://github.com/austral-project/domain-bundle) 4 (several domains) and
@@ -30,11 +33,14 @@ Optional: [austral/admin-bundle](https://github.com/austral-project/admin-bundle
 composer require austral/seo-bundle
 ```
 
-If you do not use Symfony Flex, register the bundle in `config/bundles.php`:
+With Symfony Flex, the recipe registers the bundle and `AustralEntityTranslateBundle`, and creates the entities of the
+application and the configuration. If you do not use Symfony Flex, register the bundles in `config/bundles.php`
+(entity-translate-bundle is required by the structured data):
 
 ```php
 return [
     // ...
+    Austral\EntityTranslateBundle\AustralEntityTranslateBundle::class => ['all' => true],
     Austral\SeoBundle\AustralSeoBundle::class => ['all' => true],
 ];
 ```
@@ -43,9 +49,13 @@ Then, without Flex:
 
 - create the entities of the application from the skeletons `src/Skeleton/Entity/` (namespace
   `App\Entity\Austral\SeoBundle`): `UrlParameter` (table `austral_seo_url_parameter`), `Redirection`
-  (`austral_seo_redirection`), `PasswordList` (`austral_seo_password_list`) and `Password` (`austral_seo_password`);
-  replace `##php##` by `<?php`. Other classes are set with the parameters `austral.entity.url_parameter.class`,
-  `austral.entity.redirection.class`, `austral.entity.password_list.class` and `austral.entity.password.class`;
+  (`austral_seo_redirection`), `PasswordList` (`austral_seo_password_list`), `Password` (`austral_seo_password`),
+  `JsonLdMapping` (`austral_seo_json_ld_mapping`), `JsonLdMappingTranslate`
+  (`austral_seo_json_ld_mapping_translate`) and `JsonLdMappingObject` (`austral_seo_json_ld_mapping_object`); replace
+  `##php##` by `<?php`. Other classes are set with the parameters `austral.entity.url_parameter.class`,
+  `austral.entity.redirection.class`, `austral.entity.password_list.class`, `austral.entity.password.class`,
+  `austral.entity.json_ld_mapping.class`, `austral.entity.json_ld_mapping_translate.class` and
+  `austral.entity.json_ld_mapping_object.class`;
 - import the routes at the root of the site (no prefix):
 
   ```yaml
@@ -91,6 +101,10 @@ austral_seo:
     robots:
         rules: []                       # groups of rules of robots.txt, see below
         ai_profile: open                # open, cited or closed
+
+    # Types of the catalog of the structured data, all enabled; false disables a type by its key
+    json_ld:
+        types: {}                       # e.g. { faq_page: false }
 
     # Characters advised in the admin (counter of the SEO fields)
     nb_characters:
@@ -276,43 +290,26 @@ the Open Graph and Twitter tags of `Austral\SeoBundle\Seo\SeoMetadata` (public a
 - `twitter:site`: the `@account` of the X (Twitter) profile of the site (see
   [Social profiles of the site](#social-profiles-of-the-site));
 - the JSON-LD of the page, in one `<script type="application/ld+json">` with the CSP nonce of http-bundle
-  (`austral_csp_nonce()`), not rendered when the page has no JSON-LD (see [JSON-LD](#json-ld)).
+  (`austral_csp_nonce()`), not rendered when the page has no JSON-LD or is protected (see [JSON-LD](#json-ld)).
 
 Each value can be replaced in PHP before the rendering (`setTitle()`, `setDescription()`, `setCanonical()`,
 `setImage()`). Override the template in `templates/bundles/AustralSeoBundle/components/seo-head/seo-head.html.twig`.
 
 ### Social profiles of the site
 
-seo-bundle reads the social profiles of a site (Facebook, LinkedIn, X...) and the name of its organization from the
-optional `Austral\SeoBundle\Seo\SocialProfileProviderInterface`. seo-bundle gives no implementation: website-bundle
-implements it with its social networks; an application without website-bundle gives its own with an alias of the
-interface:
+`Austral\SeoBundle\Seo\SocialProfiles` reads the social profiles of a site (Facebook, LinkedIn, X...) and the name of
+its organization from the variables of the site: `site.sameAs` and `site.name` (see
+[Variables of the site](#variables-of-the-site)). website-bundle gives the profiles from its social networks; an
+application without website-bundle gives them with its own `SiteVariableProviderInterface`. The providers are created
+only when the profiles are read, not with `SeoMetadata` on every page.
 
-```yaml
-# config/services.yaml
-services:
-    Austral\SeoBundle\Seo\SocialProfileProviderInterface:
-        alias: App\Seo\SocialProfileProvider
-```
-
-| Method | Returns |
-|--------|---------|
-| `getSocialProfileUrls(UrlContext $context): array` | The absolute URLs of the profiles of the site of the context, in their order |
-| `getOrganizationName(UrlContext $context): ?string` | The name of the organization of the site, `null` when it is not known |
-
-The provider is read by `Austral\SeoBundle\Seo\SocialProfiles`, which receives it as a closure
-(`!service_closure '@?...SocialProfileProviderInterface'`): the provider is created only when the profiles are read,
-not with `SeoMetadata` on every page. Its methods are called while the `<head>` of the page is rendered: they must not
-throw.
-
-- `urls()`: the URLs of the provider that are valid (valid UTF-8 without white space nor control character, scheme
+- `urls()`: the URLs of `site.sameAs` that are valid (valid UTF-8 without white space nor control character, scheme
   `http` or `https` whatever its case, with a host), in their order, without duplicates; the others are left out.
 - `twitterAccount()`: the `@account` of the first `x.com` or `twitter.com` profile (also `www.` and `mobile.`), written
   in `twitter:site`; a path that is not an account (`home`, `intent`, `share`, `search`...) is ignored.
-- `organizationName()`: the name given by the provider, else the title suffix of the context (`title_suffix`, else
-  `title_suffix_homepage`) without its separators (`| My site` gives `My site`).
+- `organizationName()`: the value of `site.name`, `null` when it is empty.
 
-Without provider, there is no `twitter:site` and no `sameAs`.
+Without profile, there is no `twitter:site`.
 
 ### JSON-LD
 
@@ -370,7 +367,9 @@ services:
 
 - A node is an array with a `@type` (a node without `@type` is ignored); its `@context` is removed, the graph gives it.
 - When two nodes have the same `@id`, the node of the provider with the highest priority is kept: a provider of the
-  application (priority 0) replaces a node of seo-bundle (priority -100).
+  application (priority 0) replaces a node of the structured data set in the admin (priority -100).
+- A protected page (its URL is protected, or a URL above it) has no JSON-LD at all: no provider is called. The form of
+  its password is rendered without data of the page.
 - The graph is built once by page and request (`kernel.reset`). Without node, no script is rendered.
 - A provider must not throw. The nodes of a provider that throws are ignored, and a graph that cannot be encoded is not
   rendered: both are logged, the page is still rendered.
@@ -378,17 +377,377 @@ services:
   JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE` (`JsonLdCollector::JSON_FLAGS`): `<`, `>`, `&`, `'` and `"`
   are written `\u003C`..., so a value cannot close the script.
 
-seo-bundle gives one provider, `JsonLd\Provider\OrganizationJsonLdProvider` (priority -100), on the homepage only:
-
-- `Organization` (`@id` `<homepage URL>#organization`): `name` (`SocialProfiles::organizationName()`), `url` and
-  `sameAs` (the social profiles); not given when neither the name nor a profile is known;
-- `WebSite` (`@id` `<homepage URL>#website`): `url`, `name`, `inLanguage` (the language of the context, `fr_FR` gives
-  `fr-FR`) and `publisher` (the `Organization`).
-
-A provider of the application that gives a node with the same `@id` replaces it. `SeoMetadata::getJsonLdContext()`
-gives the context of the current page, `SeoMetadata::getJsonLd()` its encoded graph.
+seo-bundle gives one provider, `JsonLd\Provider\MappedJsonLdProvider` (priority -100): the structured data set in the
+admin and the defaults of the entities (see [Structured data (JSON-LD)](#structured-data-json-ld)). The `Organization`
+and the `WebSite` of the site are set there too. A provider of the application that gives a node with the same `@id`
+replaces it. `SeoMetadata::getJsonLdContext()` gives the context of the current page, `SeoMetadata::getJsonLd()` its
+encoded graph.
 
 The errors of the JSON-LD are logged on the Monolog channel `austral_seo`: add it to your handlers.
+
+### Structured data (JSON-LD)
+
+The JSON-LD of the pages is set in the admin, without code: a type of schema.org from a catalog, for the whole site, a
+type of page (all its pages or some of them) or a URL, with the source of each property. The developer can give a
+default on the entity (`#[JsonLd]`).
+The nodes are given by `MappedJsonLdProvider` (see [JSON-LD](#json-ld)).
+
+#### Catalog
+
+Each type of the catalog declares its properties, typed (text, URL, image, date, number, boolean, person,
+organization, list of URLs, list of texts, list of images, list of nodes) and required or not. The types are in three
+groups:
+
+| Group | Types (key) |
+|-------|-------------|
+| Google rich results | `article` (`Article`, `NewsArticle`, `BlogPosting`), `breadcrumb_list`, `item_list` (carousel), `course`, `dataset`, `discussion_forum_posting`, `quiz` (education Q&A), `employer_aggregate_rating`, `event`, `image_object`, `job_posting`, `local_business` (and sub-types), `math_solver`, `movie`, `organization`, `product`, `profile_page`, `qa_page`, `recipe`, `review`, `aggregate_rating`, `software_application`, `vacation_rental`, `video_object` |
+| Base types | `website`, `web_page` (`WebPage`, `AboutPage`, `ContactPage`, `CollectionPage`, `SearchResultsPage`), `person`, `service`, `place`, `offer`, `brand` |
+| Read by Bing and the AI engines, not shown by Google | `faq_page`, `how_to`, `claim_review`, `book` |
+
+Speakable and paywalled content are properties of `WebPage` and `Article`. `breadcrumb_list` is automatic: built from
+the tree of the URLs, without query.
+
+Every type is enabled. A type is disabled by its key:
+
+```yaml
+# config/packages/austral_seo.yaml
+austral_seo:
+    json_ld:
+        types:
+            faq_page: false
+```
+
+A disabled type disappears from the admin. Its mappings stay in the database, but they are ignored on the pages.
+
+A bundle or the application adds a type: a service that extends `JsonLd\Catalog\AbstractJsonLdType`, with the tag
+`austral_seo.json_ld_type`. It is disabled by its key in the same way.
+
+```yaml
+services:
+    App\JsonLd\EventJsonLdType:
+        tags:
+            - { name: austral_seo.json_ld_type }
+```
+
+#### The module "Structured data"
+
+The module `seo/json-ld` (see [Administration](#administration-admin-bundle)) is the only place where the structured
+data are set. A row is:
+
+- a target (`JsonLdMappingInterface::getTarget()`, enum `Enum\JsonLdMappingTarget`, column `target`):
+  - **the whole site** (`Site`): every page of the site, the pages without object included (see
+    [Pages without object](#pages-without-object));
+  - a **type of page** (`ObjectClass`, the default of a new row): a class with `#[UrlParameterObject]`, then the
+    **pages chosen** of this class (a multiple select, several pages possible). No page chosen: every page of the type.
+    Pages chosen: only these pages, in all their languages and URLs (one `Organization` on the homepage in every
+    language). A row has one class only;
+  - a **URL** (`Url`): one page in one language. Choose the type of page and the page, save, then choose one of the
+    URLs of this page. A URL of another page is refused. A row whose URL is not chosen yet applies to no page;
+- a domain (with domain-bundle and several domains, for the whole site and a type of page only): every domain by
+  default, or one domain. A URL has the domain of its context;
+- a type of the catalog and its sub-type. The types that fit the type of page come first;
+- the source of each property:
+  - **variable**: a variable of the page, of the object or of the site, only of a type that the property accepts
+    (dates for `datePublished`, images for `image`);
+  - **text**: a fixed text, translated by language, with variables (`%page.title% - %site.name%`). The other types of
+    property (URL, date, number) take a fixed value, the same in every language;
+  - **automatic**: built by the bundle (`breadcrumb_list`, `item_list`);
+  - **empty**: not written (not offered for a required property);
+  - a property left on its default keeps the default of the type (`headline` = `%page.title%`).
+
+For example, on a site with news:
+
+| Target | Type | Pages concerned |
+|--------|------|-----------------|
+| The whole site | `organization`, `website` | every page, the homepage included |
+| Type of page `News`, no page chosen | `article` | every news |
+| Type of page `News`, pages chosen "Video A" and "Video B" | `video_object` | these two news, in every language |
+| URL `fr` of the news "Video A" | `video_object`, with another `name` | the French URL of "Video A" only |
+
+**A row is created in two steps.** The creation sets the target, the type of page (type of page, URL), the page (URL),
+the domain (whole site, type of page) and the type of the catalog; save, then set the rest. Once the row is created,
+its target, its type of page, its page (URL) and its type of the catalog are fixed: they are shown read only, and a
+value sent for them is ignored. For another target, type of page, page or type, create a new row. After the creation:
+
+| Target | Can be changed |
+|--------|----------------|
+| The whole site | the domain, the sub-type, the values, enabled |
+| Type of page | the pages chosen (add, remove, none: every page of the type), the domain, the sub-type, the values, enabled |
+| URL | the URL (one of the URLs of its page), the sub-type, the values, enabled |
+
+**Duplicates.** A row is refused (422) when another row has the same type of the catalog, the same domain and the same
+target (the whole site, every page of the type, or the URL), also when the other row is disabled. A page is chosen in
+one row only for a type of the catalog, a class and a domain: the message names the pages already chosen elsewhere. A
+row of a domain and a row of every domain can choose the same page: the row of the domain replaces the other one. A
+row in duplicate cannot be enabled from the list.
+
+**Duplicate.** "Duplicate" copies a row, disabled, with its target, its type of page, its pages chosen and its page;
+the message tells what to change before enabling it (its domain, its pages or its URL). It is not proposed, and
+refused (400), for a row of the whole site or of every page of a type on a site with a single domain.
+
+The form of a row shows a preview of the JSON-LD on a real page (the URL of the row, else the first published page of
+its target, the homepage first for the whole site), the required properties without value, the number of pages
+concerned and of pages with a required property without value, and a link to the test of the rich results of Google.
+
+The list shows the target of each row ("The whole site", the type of page and its pages chosen, "URL to choose" for a
+URL not chosen yet) and the number of pages concerned: pages, not URLs (a page in two languages counts once); the
+pages without object are not counted. The list is filtered by page: the rows that apply to this page, in every domain
+(the whole site, every page of its type, the pages chosen that include it, its URLs), without the defaults
+`#[JsonLd]`. "Add" in a list filtered on a page opens the form with its type of page and this page chosen (parameter
+`object`, `<class>#<id>`); an object without URL (unknown, deleted) is ignored. The form of an object with a URL has a
+fieldset "Structured data" (column on the right): the number of types enabled for this page (enabled on at least one of
+its URLs, each URL in its domain, after the order below), and a button to the list filtered on it. Nothing else is set
+in the form of the object.
+
+#### Order of the mappings
+
+For a page, at most one node by type (never two `Article`), in this order:
+
+1. the attributes `#[JsonLd]` of the class of its object;
+2. the row of the whole site: the row of the domain of the page, else the row of every domain. It replaces the
+   attribute of the same type, in every class;
+3. the row of every page of its type (domain, else every domain). It replaces the row of the whole site of the same
+   type;
+4. the row of its type whose pages chosen include the page (domain, else every domain): its properties replace the
+   ones of the same type, a new type is added;
+5. the row of the URL of the page, in the same way.
+
+The most precise row wins: a disabled row removes its type, an enabled row of pages chosen or of a URL enables again a
+type disabled above. Types of different keys are added.
+
+A text has no fallback: a text missing in the language of the page leaves the property empty.
+
+A default `#[JsonLd]` replaced by an enabled row of the whole site, or of every page of its class for one domain, is
+shown in the list as "replaced by" with the target and the domain of this row.
+
+#### Pages without object
+
+The rows of the whole site also apply to the pages without an Austral object that render `<twig:Austral:SeoHead />`
+(a page of search, a controller of the application). Only the variables `%page.…%` and `%site.…%` exist there. A
+protected page has no JSON-LD, with or without object.
+
+
+#### Defaults of the developer: `#[JsonLd]`
+
+An entity declares its structured data by default, one attribute by type:
+
+```php
+use Austral\SeoBundle\Attribute\JsonLd;
+use Austral\SeoBundle\Attribute\UrlParameterObject;
+
+#[UrlParameterObject(methodGenerateLastPath: 'getTitle', methodUrlName: 'getTitle')]
+#[JsonLd('Article', ['headline' => '%object.title%', 'image' => '%object.image%'])]
+#[JsonLd('FAQPage', [
+  'mainEntity' => '%object.questions%',
+  'mainEntity.name' => '%item.question%',
+  'mainEntity.acceptedAnswer.text' => '%item.answer%',
+])]
+class News extends Entity implements UrlParameterAwareInterface
+{
+}
+```
+
+- `type`: the key of the type (`article`), its schema.org type (`Article`) or a sub-type (`NewsArticle`);
+- `values`: a template by property, `<list>.<sub-property>` for the sub-properties of a list; the other properties
+  keep the default of the type;
+- `enabled: false` removes a type given by a parent class.
+
+The same rules as the module apply (closed list of variables, types disabled in the configuration). An unknown type,
+property or variable is logged (warning) and ignored; the rest of the attribute is used.
+
+The list of the module shows these defaults with the rows, with the badge "By default". "Customize" (POST with the
+CSRF token, right `create` of the module) copies a default as a row of every page of its type of page for every
+domain, its texts in the current language, then opens its form. A row of the module replaces the attribute.
+
+#### Variables
+
+A variable is written `%group.path%`, in a text or alone:
+
+| Group | Variables |
+|-------|-----------|
+| Page | `%page.url%` (absolute canonical URL), `%page.title%` (SEO title, else the name of the URL), `%page.description%`, `%page.name%`, `%page.language%` (`fr-FR`), `%page.homepageUrl%`, `%page.image%` (social image) |
+| Object | the fields of the object of the page and of its direct relations: `%object.title%`, `%object.author.name%`, the files of entity-file as absolute URLs. Rows of a type of page or of a URL only |
+| Site | `%site.name%`, `%site.url%`, `%site.logo%`, `%site.sameAs%` and the variables of the providers (see [Variables of the site](#variables-of-the-site)) |
+| Item | in the sub-properties of a list: the fields of an object of the list, `%item.question%` |
+
+- The replacement is simple: no Twig, no expression. `%%` writes a `%`; another `%` is kept (`50% off`).
+- The list is closed: only the variables of the type of page are read, with PropertyAccess on their path. An unknown
+  variable is refused when the row is saved ("Unknown variable: %object.titre%").
+- A row of the whole site has the variables `%page.…%` and `%site.…%` only: a `%object.…%` is refused when it is
+  saved. A value that comes from a row of the whole site is always read without object, also when a more precise row
+  replaces other properties of the same type: a `%object.…%` written in such a row outside of the form gives nothing.
+- An empty variable gives an empty string in a text; a property whose whole value is empty is not written (the
+  preview shows it when it is required).
+- HTML is removed from the texts, and the white spaces are reduced (a description written in an editor).
+- An object with a URL that is not published and public in the context of the page gives no value (relation) and is
+  left out of a collection. A collection gives 100 objects at most (`ListSource::MAX_LIMIT`).
+
+The variables of the object are found in the Doctrine metadata of its class: fields of text, date, number and boolean,
+the fields of its translation, the files of entity-file (a private file is never a variable), the same fields of its
+relations to one object (one level), and its collections (source of a list). Left out by default: the identifiers,
+the fields whose name looks secret (`password`, `token`...), the personal data (`email`, `username`, `phone`, IP
+address) and the relations to a user account.
+
+`Austral\SeoBundle\Event\JsonLdVariablesEvent` (`austral.seo.json_ld_variables`), dispatched once by class and group,
+adds, adds back or removes a variable:
+
+```php
+use Austral\SeoBundle\Event\JsonLdVariablesEvent;
+use Austral\SeoBundle\JsonLd\Variable\Variable;
+use Austral\SeoBundle\JsonLd\Variable\VariableGroup;
+use Austral\SeoBundle\JsonLd\Variable\VariableType;
+
+#[AsEventListener(event: JsonLdVariablesEvent::NAME)]
+public function onJsonLdVariables(JsonLdVariablesEvent $event): void
+{
+  if (Shop::class === $event->getClass() && VariableGroup::Object === $event->getGroup())
+  {
+    // the telephone of a shop is published on purpose
+    $event->add(new Variable(
+      'object.telephone', VariableType::Text, VariableGroup::Object, 'fields.telephone.entitled', path: 'telephone',
+    ));
+    $event->remove('object.internalNote');
+  }
+}
+```
+
+The name of a variable starts with its group (`object.` or `item.`); the label is a translation key of the domain
+`austral`.
+
+#### Variables of the site
+
+The variables `%site.…%` come from the services that implement
+`Austral\SeoBundle\JsonLd\Variable\SiteVariableProviderInterface`, by context (the name and the logo of the domain on a
+site with several domains). For a variable, the provider with the highest priority that gives a value wins; an empty
+value (`null`, `""`, `[]`, white spaces) leaves it to the next one.
+
+| Provider | Priority | Variables |
+|----------|----------|-----------|
+| domain-bundle | 10 | `site.name`, `site.logo`, `site.email`, `site.telephone`, `site.address` |
+| website-bundle | 0 | `site.sameAs` (social networks), `site.name` |
+| seo-bundle | -100 | `site.name` (title suffix without its separators), `site.url` (URL of the homepage) |
+
+A provider of the application:
+
+```php
+namespace App\Seo;
+
+use Austral\SeoBundle\Context\UrlContext;
+use Austral\SeoBundle\JsonLd\Variable\SiteVariableProviderInterface;
+use Austral\SeoBundle\JsonLd\Variable\SiteVariables;
+use Austral\SeoBundle\JsonLd\Variable\Variable;
+use Austral\SeoBundle\JsonLd\Variable\VariableGroup;
+use Austral\SeoBundle\JsonLd\Variable\VariableType;
+
+final class SiteVariableProvider implements SiteVariableProviderInterface
+{
+  public function getSiteVariables(): array
+  {
+    // site.name, site.url, site.logo and site.sameAs are known by every site
+    return [new Variable('site.vatId', VariableType::Text, VariableGroup::Site, 'json_ld.variables.site.vatId')];
+  }
+
+  public function getSiteValues(UrlContext $context): array
+  {
+    return [
+      SiteVariables::SAME_AS => ['https://www.linkedin.com/company/acme'],
+      'site.vatId' => 'FR00123456789',
+    ];
+  }
+}
+```
+
+```yaml
+# config/services.yaml
+services:
+    App\Seo\SiteVariableProvider:
+        tags:
+            - { name: austral_seo.site_variable_provider, priority: 20 }
+```
+
+The values of a context are read once by request. The methods are called while the `<head>` is rendered: they must
+not throw (a provider that throws is logged and ignored).
+
+#### Lists of objects (`ItemList`)
+
+A page that lists objects ("News") gets a `CollectionPage` and an `ItemList` (type `item_list`): one item by object,
+with its position and its absolute URL. The list comes from the first source that gives it:
+
+1. the list given by the controller of the page (`JsonLd\Mapping\JsonLdItemList`);
+2. the first resolver that handles the page (`JsonLd\Mapping\ItemListResolverInterface`, by priority);
+3. the source set on the row in the admin: a class of objects with a URL, a filter by relation, a field of order, a
+   maximum.
+
+Only the objects with a published URL that is not protected in the context of the page are kept, then the maximum
+(100 at most). An empty `ItemList` is not written.
+
+The controller gives its list before the `<head>` is rendered (service `JsonLdItemList`, public alias
+`austral.seo.json_ld_item_list`, emptied at the end of the request):
+
+```php
+use Austral\SeoBundle\JsonLd\Mapping\JsonLdItemList;
+
+public function list(NewsRepository $newsRepository, JsonLdItemList $jsonLdItemList): Response
+{
+  $news = $newsRepository->latest(10);
+  $jsonLdItemList->setItems($news);
+
+  return $this->render('news/list.html.twig', ['news' => $news]);
+}
+```
+
+A resolver finds the objects of a page before it is rendered (content-block-bundle gives one for its blocks). It
+returns `null` when it does not handle the page:
+
+```php
+use Austral\SeoBundle\JsonLd\JsonLdContext;
+use Austral\SeoBundle\JsonLd\Mapping\ItemListResolverInterface;
+
+final class AgendaItemListResolver implements ItemListResolverInterface
+{
+  public function __construct(private readonly EventRepository $events)
+  {
+  }
+
+  public function resolve(JsonLdContext $context, int $limit): ?iterable
+  {
+    if (!$context->getObject() instanceof AgendaPage)
+    {
+      return null;
+    }
+
+    return $this->events->upcoming($limit);
+  }
+}
+```
+
+```yaml
+services:
+    App\JsonLd\AgendaItemListResolver:
+        arguments:
+            $events: '@App\Repository\EventRepository'
+        tags:
+            - { name: austral_seo.json_ld_item_list_resolver, priority: 0 }
+```
+
+**Filter by relation.** The source of the admin filters the objects by one relation of their class (a category, a tag,
+an author...), chosen in a closed list (never a relation to a user account), with one or several of its objects (100
+values at most, 500 in the select). One of the values is enough. Changing the relation needs two saves: the values of
+the new relation are offered after the first one. The order is a field of text, date or number of the class.
+
+#### Protected pages, translations and performance
+
+- **Protected pages.** A protected page has no JSON-LD at all, from the module or from any other provider.
+- **Translations.** The free texts of a row are in its translation (`JsonLdMappingTranslate`), one by language, with
+  entity-translate-bundle. The target, the type, the domain, the sources, the variables and the fixed values (URL,
+  date, number) are in the row, the same in every language.
+- **Pages chosen.** The pages chosen of a row are in `JsonLdMappingObject` (`austral_seo_json_ld_mapping_object`), one
+  entity by page (`object_id`), deleted with the row. A row of a URL keeps its page there too (one entity).
+- **Performance.** A page reads its rows in one query, once by request: the rows of the whole site, of its class
+  (every page, or the pages chosen that include it) and of its URLs, never the rows of the other objects. A page
+  without object also costs this query (the rows of the whole site), without cache. The object of the page is loaded
+  only for a row that is not a row of the whole site. The variables of the site are read once by request and context.
+  A list reads 1000 objects at most to keep its maximum. Nothing is read when a service is created.
 
 ### Sitemap and robots.txt
 
@@ -464,12 +823,16 @@ When admin-bundle 4 is installed, the bridge `src/Bridge/Admin/` adds the module
 | `seo/seo` | `/austral-admin/seo/seo` | The page "SEO optimization": the titles, descriptions and paths of the URLs in one form (see [SEO optimization page](#seo-optimization-page)) |
 | `seo/redirection` | `/austral-admin/seo/redirection` | The redirections of a context, to a path of the site or to an absolute URL of `redirection.allowed_domains` |
 | `seo/password-list` | `/austral-admin/seo/password-list` | The password lists of the protected URLs (passwords saved hashed) |
+| `seo/json-ld` | `/austral-admin/seo/json-ld` | The structured data (JSON-LD) of the whole site, the types of page (all their pages or pages chosen) and the URLs, with the defaults of the entities (see [Structured data (JSON-LD)](#structured-data-json-ld)). Its child `seo/json-ld/customize` (no page, no navigation) is the action "Customize"; it has the roles of `seo/json-ld` |
 
 In the modules of the entities with a URL:
 
 - the form gets a fieldset by URL (SEO with the preview of the result of Google and the counter of characters,
   search engines, social networks, protection), the status of the URLs and a button to open each published page;
   the keys of the internal links are shown to the root users. A parent that is not allowed is an error of the form;
+- the form of a saved object gets a fieldset "Structured data" in the column on the right: the number of types
+  enabled for this page and a button to the list of `seo/json-ld` filtered on it. It is shown only to the users who can
+  list `seo/json-ld`;
 - the list gets a column of the status of the URL by context (named "URL status" with a single context, the label of
   the context otherwise), changed from the list when the user has the toggle right of the module of the URLs (read
   only otherwise), a column "URL access" (padlock and context of each protected URL), always shown, and a filter on
@@ -576,6 +939,11 @@ owners is open as soon as one of them opens it. See [docs/protection.md](docs/pr
   stored value alone.
 - **CSRF and session.** The password form needs a session and `framework.csrf_protection`: without the CSRF token
   manager, every attempt is refused (400).
+- **Variables of the structured data.** A text typed in the admin is never Twig nor an expression: only the variables
+  of the closed list are replaced, read with PropertyAccess on their declared path. A user of the admin cannot read
+  another field of an object. The secret fields, the personal data and the user accounts are left out unless a
+  listener of `JsonLdVariablesEvent` adds them. A row of the whole site is read without object: no `%object.…%` of
+  such a row is ever written on a page.
 - **JSON-LD written with `|raw`.** The template of `Austral:SeoHead` escapes every value but one: the JSON-LD is
   written with `|raw` in its `<script type="application/ld+json">`. This exception is justified: `JsonLdCollector`
   encodes the graph with the `JSON_HEX_TAG`, `JSON_HEX_AMP`, `JSON_HEX_APOS` and `JSON_HEX_QUOT` flags, so `<`, `>`,

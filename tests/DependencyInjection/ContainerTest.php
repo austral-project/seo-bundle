@@ -17,6 +17,7 @@ use Austral\AdminBundle\DependencyInjection\AustralAdminExtension;
 use Austral\AdminBundle\Module\ModuleFactory;
 use Austral\AdminBundle\Module\ModuleRegistry;
 use Austral\AdminBundle\Routing\AdminUrlGenerator;
+use Austral\AdminBundle\Security\CsrfGuard;
 use Austral\AdminBundle\Security\RoleTree;
 use Austral\CacheBundle\AustralCacheBundle;
 use Austral\CacheBundle\DependencyInjection\AustralCacheExtension;
@@ -32,8 +33,16 @@ use Austral\FormBundle\Mapper\FormMapperFactory;
 use Austral\HttpBundle\Configuration\HttpConfiguration;
 use Austral\HttpBundle\Services\HttpRequest;
 use Austral\SeoBundle\AustralSeoBundle;
+use Austral\SeoBundle\Bridge\Admin\JsonLdCustomizeAdmin;
+use Austral\SeoBundle\Bridge\Admin\JsonLdDefaults;
+use Austral\SeoBundle\Bridge\Admin\JsonLdMappingAdmin;
+use Austral\SeoBundle\Bridge\Admin\JsonLdMappingFields;
+use Austral\SeoBundle\Bridge\Admin\JsonLdMappingInspector;
+use Austral\SeoBundle\Bridge\Admin\JsonLdModuleLocator;
+use Austral\SeoBundle\Bridge\Admin\JsonLdObjectLink;
 use Austral\SeoBundle\Bridge\Admin\Listener\DashboardListener;
 use Austral\SeoBundle\Bridge\Admin\Listener\FormListener;
+use Austral\SeoBundle\Bridge\Admin\Listener\JsonLdListListener;
 use Austral\SeoBundle\Bridge\Admin\Listener\ListListener;
 use Austral\SeoBundle\Bridge\Admin\PasswordListAdmin;
 use Austral\SeoBundle\Bridge\Admin\RedirectionAdmin;
@@ -56,10 +65,14 @@ use Austral\SeoBundle\Controller\ProtectionController;
 use Austral\SeoBundle\Controller\RobotsController;
 use Austral\SeoBundle\Controller\SitemapController;
 use Austral\SeoBundle\DependencyInjection\AustralSeoExtension;
+use Austral\SeoBundle\Entity\Interfaces\JsonLdMappingInterface;
+use Austral\SeoBundle\Entity\Interfaces\JsonLdMappingObjectInterface;
+use Austral\SeoBundle\Entity\Interfaces\JsonLdMappingTranslateInterface;
 use Austral\SeoBundle\Entity\Interfaces\PasswordInterface;
 use Austral\SeoBundle\Entity\Interfaces\PasswordListInterface;
 use Austral\SeoBundle\Entity\Interfaces\RedirectionInterface;
 use Austral\SeoBundle\Entity\Interfaces\UrlParameterInterface;
+use Austral\SeoBundle\EntityManager\JsonLdMappingEntityManager;
 use Austral\SeoBundle\EntityManager\PasswordListEntityManager;
 use Austral\SeoBundle\EntityManager\RedirectionEntityManager;
 use Austral\SeoBundle\EntityManager\UrlParameterEntityManager;
@@ -67,9 +80,24 @@ use Austral\SeoBundle\Generator\PathAllocator;
 use Austral\SeoBundle\Generator\RedirectionGenerator;
 use Austral\SeoBundle\Generator\UrlParameterGenerator;
 use Austral\SeoBundle\Index\UrlIndex;
+use Austral\SeoBundle\JsonLd\Catalog\JsonLdTypeInterface;
+use Austral\SeoBundle\JsonLd\Catalog\JsonLdTypeRegistry;
 use Austral\SeoBundle\JsonLd\JsonLdCollector;
 use Austral\SeoBundle\JsonLd\JsonLdProviderInterface;
-use Austral\SeoBundle\JsonLd\Provider\OrganizationJsonLdProvider;
+use Austral\SeoBundle\JsonLd\Mapping\ItemListLoader;
+use Austral\SeoBundle\JsonLd\Mapping\ItemListResolverInterface;
+use Austral\SeoBundle\JsonLd\Mapping\JsonLdItemList;
+use Austral\SeoBundle\JsonLd\Mapping\JsonLdNodeBuilder;
+use Austral\SeoBundle\JsonLd\Mapping\MappingResolver;
+use Austral\SeoBundle\JsonLd\Provider\MappedJsonLdProvider;
+use Austral\SeoBundle\JsonLd\Type;
+use Austral\SeoBundle\JsonLd\Variable\ObjectVariableDiscoverer;
+use Austral\SeoBundle\JsonLd\Variable\SeoSiteVariableProvider;
+use Austral\SeoBundle\JsonLd\Variable\SiteVariableProviderInterface;
+use Austral\SeoBundle\JsonLd\Variable\SiteVariables;
+use Austral\SeoBundle\JsonLd\Variable\TemplateParser;
+use Austral\SeoBundle\JsonLd\Variable\VariableCatalog;
+use Austral\SeoBundle\JsonLd\Variable\VariableResolver;
 use Austral\SeoBundle\Listener\DoctrineListener;
 use Austral\SeoBundle\Listener\EntityManagerListener;
 use Austral\SeoBundle\Listener\EntityMappingListener;
@@ -81,18 +109,23 @@ use Austral\SeoBundle\Routing\LinkResolver;
 use Austral\SeoBundle\Routing\UrlGenerator;
 use Austral\SeoBundle\Routing\UrlResolver;
 use Austral\SeoBundle\Seo\SeoMetadata;
-use Austral\SeoBundle\Seo\SocialProfileProviderInterface;
 use Austral\SeoBundle\Seo\SocialProfiles;
 use Austral\SeoBundle\Sitemap\SitemapBuilder;
+use Austral\SeoBundle\Tests\Fixtures\Entity\JsonLdMapping;
+use Austral\SeoBundle\Tests\Fixtures\Entity\JsonLdMappingObject;
+use Austral\SeoBundle\Tests\Fixtures\Entity\JsonLdMappingTranslate;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Password;
 use Austral\SeoBundle\Tests\Fixtures\Entity\PasswordList;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Redirection;
 use Austral\SeoBundle\Tests\Fixtures\Entity\UrlParameter;
+use Austral\SeoBundle\Tests\Fixtures\JsonLdKit;
+use Austral\SeoBundle\Tests\Fixtures\TestItemListResolver;
 use Austral\SeoBundle\Tests\Fixtures\TestJsonLdProvider;
-use Austral\SeoBundle\Tests\Fixtures\TestSocialProfileProvider;
+use Austral\SeoBundle\Tests\Fixtures\TestSiteVariableProvider;
 use Austral\SeoBundle\Twig\Components\SeoHead\SeoHead;
 use Austral\SeoBundle\Twig\SeoExtension;
 use Austral\SeoBundle\Validator\AllowedDomainValidator;
+use Austral\SeoBundle\Validator\KnownVariablesValidator;
 use Austral\ToolsBundle\Services\Debug;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Events;
@@ -103,7 +136,6 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\DependencyInjection\FrameworkExtension;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
-use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -124,8 +156,8 @@ use Twig\Environment;
 /**
  * The services are defined explicitly: a missing or misnamed argument only shows up when the container is compiled or
  * the service is created. This test loads the extension (with cache-bundle, a dependency of the bundle), compiles the
- * container and creates every service of the bundle, without bridge and with the bridges of admin-bundle,
- * elastic-search-bundle and entity-file-bundle.
+ * container and creates every service of the bundle (the 35 types of the catalog of the JSON-LD among them), without
+ * bridge and with the bridges of admin-bundle, elastic-search-bundle and entity-file-bundle.
  */
 #[CoversClass(AustralSeoExtension::class)]
 #[CoversClass(AustralSeoBundle::class)]
@@ -150,13 +182,15 @@ final class ContainerTest extends TestCase
   ];
 
   /**
-   * Services of admin-bundle used by the column of the statuses of the URLs (ListListener), set after the compilation.
+   * Services of admin-bundle used by the bridge (the column of the statuses of the URLs, the CSRF token of the structured
+   * data by default), set after the compilation.
    */
   private const array ADMIN_SERVICES = [
     'austral.admin.module_factory' => ModuleFactory::class,
     'austral.admin.module_registry' => ModuleRegistry::class,
     'austral.admin.url_generator' => AdminUrlGenerator::class,
     RoleTree::class => RoleTree::class,
+    CsrfGuard::class => CsrfGuard::class,
     FormMapperFactory::class => FormMapperFactory::class,
     FormHandler::class => FormHandler::class,
     'form.factory' => FormFactory::class,
@@ -167,10 +201,12 @@ final class ContainerTest extends TestCase
    * Public aliases: the supported way to get a service from the container.
    */
   private const array PUBLIC_ALIASES = [
+    'austral.entity_manager.json_ld_mapping' => JsonLdMappingEntityManager::class,
     'austral.entity_manager.password_list' => PasswordListEntityManager::class,
     'austral.entity_manager.redirection' => RedirectionEntityManager::class,
     'austral.entity_manager.url_parameter' => UrlParameterEntityManager::class,
     'austral.seo.config' => SeoConfiguration::class,
+    'austral.seo.json_ld_item_list' => JsonLdItemList::class,
     'austral.seo.metadata' => SeoMetadata::class,
     'austral.seo.url_generator' => UrlGenerator::class,
     'austral.seo.url_resolver' => UrlResolver::class,
@@ -247,7 +283,7 @@ final class ContainerTest extends TestCase
     self::assertFalse($container->hasDefinition(FileAccessVoter::class));
 
     $container = self::loadExtension(bundles: [self::ADMIN_BUNDLE, self::ELASTIC_SEARCH_BUNDLE, self::ENTITY_FILE_BUNDLE]);
-    foreach ([UrlParameterAdmin::class, RedirectionAdmin::class, PasswordListAdmin::class] as $admin)
+    foreach ([UrlParameterAdmin::class, RedirectionAdmin::class, PasswordListAdmin::class, JsonLdMappingAdmin::class, JsonLdCustomizeAdmin::class] as $admin)
     {
       self::assertTrue($container->getDefinition($admin)->hasTag('austral.admin'), $admin);
     }
@@ -264,6 +300,50 @@ final class ContainerTest extends TestCase
       $container->getDefinition(DashboardListener::class)->getTag('kernel.event_listener')
     );
     self::assertSame([['method' => 'reset']], $container->getDefinition(UrlTree::class)->getTag('kernel.reset'));
+    self::assertSame([['method' => 'reset']], $container->getDefinition(JsonLdMappingInspector::class)->getTag('kernel.reset'));
+    // The form of an object: no structured data set there, only the link to the module filtered on the object
+    $formListener = $container->getDefinition(FormListener::class);
+    self::assertEquals(new Reference(JsonLdObjectLink::class), $formListener->getArgument('$jsonLdObjectLink'));
+    foreach (['$jsonLdFields', '$jsonLdPageMappings', '$formInputCounter'] as $removed)
+    {
+      self::assertArrayNotHasKey($removed, $formListener->getArguments(), $removed);
+    }
+    $objectLink = $container->getDefinition(JsonLdObjectLink::class);
+    self::assertEquals([
+      '$jsonLdModuleLocator' => new Reference(JsonLdModuleLocator::class),
+      '$mappingResolver' => new Reference(MappingResolver::class),
+      '$typeRegistry' => new Reference(JsonLdTypeRegistry::class),
+    ], $objectLink->getArguments());
+    self::assertFalse($objectLink->isPublic());
+    self::assertSame([], $objectLink->getTags(), 'No tag, no reset: no state.');
+    foreach (['JsonLdPageMappings', 'JsonLdUrlParameterFields', 'FormInputCounter'] as $removed)
+    {
+      self::assertFalse($container->hasDefinition('Austral\\SeoBundle\\Bridge\\Admin\\'.$removed), $removed);
+    }
+    self::assertEquals(new Reference(JsonLdMappingEntityManager::class), $container->getDefinition(JsonLdMappingAdmin::class)->getArgument('$jsonLdMappingEntityManager'));
+    // A single list: the defaults (#[JsonLd]) in the list of the module, "customize" by POST + CSRF token
+    self::assertEquals(new Reference(CsrfGuard::class), $container->getDefinition(JsonLdCustomizeAdmin::class)->getArgument('$csrf'));
+    self::assertEquals(new Reference(JsonLdDefaults::class), $container->getDefinition(JsonLdCustomizeAdmin::class)->getArgument('$jsonLdDefaults'));
+    self::assertEquals(new Reference(JsonLdModuleLocator::class), $container->getDefinition(JsonLdCustomizeAdmin::class)->getArgument('$jsonLdModuleLocator'));
+    self::assertEquals(new Reference(JsonLdDefaults::class), $container->getDefinition(JsonLdMappingAdmin::class)->getArgument('$jsonLdDefaults'));
+    self::assertEquals(new Reference(JsonLdModuleLocator::class), $container->getDefinition(JsonLdMappingAdmin::class)->getArgument('$jsonLdModuleLocator'));
+    foreach (['$listMapperFactory' => 'Austral\\ListBundle\\Mapper\\ListMapperFactory', '$listViewBuilder' => 'Austral\\ListBundle\\View\\ListViewBuilder'] as $argument => $id)
+    {
+      $reference = $container->getDefinition(JsonLdMappingAdmin::class)->getArgument($argument);
+      self::assertInstanceOf(Reference::class, $reference);
+      self::assertSame($id, (string) $reference);
+      self::assertSame(ContainerInterface::IGNORE_ON_INVALID_REFERENCE, $reference->getInvalidBehavior(), 'list-bundle is optional.');
+    }
+    self::assertSame(
+      [['event' => 'austral.admin.page.render', 'method' => 'pageRender']],
+      $container->getDefinition(JsonLdListListener::class)->getTag('kernel.event_listener')
+    );
+    self::assertSame([], $container->getDefinition(JsonLdListListener::class)->getArguments());
+    // The fields of the structured data: the relations of the filter of the list and the objects of the select
+    self::assertEquals(new Reference(ItemListLoader::class), $container->getDefinition(JsonLdMappingFields::class)->getArgument('$itemListLoader'));
+    self::assertEquals(new Reference('doctrine.orm.entity_manager'), $container->getDefinition(JsonLdMappingFields::class)->getArgument('$entityManager'));
+    self::assertSame('%austral.entity.url_parameter.class%', $container->getDefinition(JsonLdMappingFields::class)->getArgument('$urlParameterClass'));
+    self::assertSame('%austral.entity.json_ld_mapping.class%', $container->getDefinition(JsonLdModuleLocator::class)->getArgument('$jsonLdMappingClass'));
     self::assertTrue($container->getDefinition(GooglePreviewExtension::class)->hasTag('twig.extension'));
     self::assertSame(
       [['event' => 'austral.elastic_search.select.objects', 'method' => 'objects']],
@@ -297,6 +377,19 @@ final class ContainerTest extends TestCase
     self::assertSame('austral.entity_manager.redirection', $module['children']['redirection']['entity_manager']);
     self::assertSame(PasswordListAdmin::class, $module['children']['passwordList']['class']);
     self::assertSame('austral.entity_manager.password_list', $module['children']['passwordList']['entity_manager']);
+    // Structured data: the module of the mappings (a single list, with the defaults #[JsonLd]) and its action
+    // "customize", a child without navigation nor tile, with the roles of the module
+    self::assertSame(JsonLdMappingAdmin::class, $module['children']['jsonLd']['class']);
+    self::assertSame('json-ld', $module['children']['jsonLd']['route']);
+    self::assertSame('austral.entity_manager.json_ld_mapping', $module['children']['jsonLd']['entity_manager']);
+    self::assertArrayNotHasKey('jsonLdDefault', $module['children'], 'The module seo/json-ld-default is removed.');
+    $customize = $module['children']['jsonLd']['children']['customize'];
+    self::assertSame(JsonLdCustomizeAdmin::class, $customize['class']);
+    self::assertSame('customize', $customize['route']);
+    self::assertSame('seo/json-ld', $customize['security_key']);
+    self::assertFalse($customize['navigation']['enabled']);
+    self::assertFalse($customize['tile']['enabled']);
+    self::assertArrayNotHasKey('entity_manager', $customize);
   }
 
   /**
@@ -393,12 +486,52 @@ final class ContainerTest extends TestCase
       'redirection' => ['auto' => true, 'allowed_domains' => []],
       'protection' => ['role' => 'ROLE_SEO_PROTECTED_ACCESS', 'session_ttl' => 0],
       'robots' => ['rules' => [], 'ai_profile' => RobotsTxtBuilder::AI_PROFILE_OPEN],
+      'json_ld' => ['types' => []],
       'nb_characters' => ['ref_title' => 70, 'ref_description' => 150],
     ], self::loadExtension()->getParameter('austral_seo'));
 
     $config = $this->compiledContainer()->get(SeoConfiguration::class);
     self::assertInstanceOf(SeoConfiguration::class, $config);
     self::assertSame(['en'], $config->get('languages'), 'The locale of the application.');
+  }
+
+  /**
+   * austral_seo.json_ld.types: a type disabled by its key (booleans only); the catalog of the container reads it.
+   */
+  public function testATypeOfTheJsonLdIsDisabledInTheConfiguration(): void
+  {
+    self::assertSame(['types' => ['faq_page' => false, 'how_to' => true]], self::loadExtension([['json_ld' => ['types' => ['faq_page' => false, 'how_to' => true]]]])->getParameter('austral_seo')['json_ld'] ?? null);
+
+    $registry = $this->compiledContainer([['json_ld' => ['types' => ['faq_page' => false]]]])->get(JsonLdTypeRegistry::class);
+    self::assertInstanceOf(JsonLdTypeRegistry::class, $registry);
+    self::assertCount(34, $registry->all());
+    self::assertFalse($registry->has('faq_page'));
+  }
+
+  public function testATypeOfTheJsonLdCannotBeDisabledByAnotherValue(): void
+  {
+    $this->expectException(InvalidConfigurationException::class);
+
+    self::loadExtension([['json_ld' => ['types' => ['faq_page' => 'no']]]]);
+  }
+
+  /**
+   * The 35 types of the catalog are tagged austral_seo.json_ld_type, in the order of the select, and given to the
+   * registry; the registry of the container has them all.
+   */
+  public function testTheTypesOfTheJsonLdAreTagged(): void
+  {
+    $container = self::loadExtension();
+
+    self::assertSame('austral_seo.json_ld_type', JsonLdTypeInterface::TAG);
+    self::assertSame(JsonLdKit::TYPES, array_keys($container->findTaggedServiceIds(JsonLdTypeInterface::TAG)));
+    $types = $container->getDefinition(JsonLdTypeRegistry::class)->getArgument('$types');
+    self::assertInstanceOf(TaggedIteratorArgument::class, $types);
+    self::assertSame(JsonLdTypeInterface::TAG, $types->getTag());
+
+    $registry = $this->compiledContainer()->get(JsonLdTypeRegistry::class);
+    self::assertInstanceOf(JsonLdTypeRegistry::class, $registry);
+    self::assertSame(array_keys(new JsonLdKit()->registry->all()), array_keys($registry->all()));
   }
 
   /**
@@ -509,33 +642,35 @@ final class ContainerTest extends TestCase
   {
     $container = self::loadExtension();
 
-    foreach ([UrlIndex::class, RedirectionGenerator::class, PathAllocator::class, UrlParameterGenerator::class, DoctrineListener::class, SeoMetadata::class, ProtectionChecker::class, JsonLdCollector::class] as $id)
+    foreach ([UrlIndex::class, RedirectionGenerator::class, PathAllocator::class, UrlParameterGenerator::class, DoctrineListener::class, SeoMetadata::class, ProtectionChecker::class, JsonLdCollector::class, SiteVariables::class, MappingResolver::class, JsonLdItemList::class] as $id)
     {
       self::assertSame([['method' => 'reset']], $container->getDefinition($id)->getTag('kernel.reset'), $id);
     }
   }
 
   /**
-   * The JSON-LD providers are tagged (OrganizationJsonLdProvider at -100) and given by priority to the collector;
-   * SeoMetadata gets the social profiles and the collector.
+   * The JSON-LD providers are tagged (MappedJsonLdProvider, the structured data of the admin, at -100) and given by
+   * priority to the collector; SeoMetadata gets the social profiles and the collector.
    */
   public function testTheJsonLdProvidersAreGivenToTheCollector(): void
   {
     $container = self::loadExtension();
 
-    self::assertSame([['priority' => -100]], $container->getDefinition(OrganizationJsonLdProvider::class)->getTag(JsonLdProviderInterface::TAG));
+    self::assertSame([['priority' => -100]], $container->getDefinition(MappedJsonLdProvider::class)->getTag(JsonLdProviderInterface::TAG));
     self::assertSame('austral_seo.json_ld_provider', JsonLdProviderInterface::TAG);
     $providers = $container->getDefinition(JsonLdCollector::class)->getArgument('$providers');
     self::assertInstanceOf(TaggedIteratorArgument::class, $providers);
     self::assertSame(JsonLdProviderInterface::TAG, $providers->getTag());
-    self::assertEquals(new Reference(SocialProfiles::class), $container->getDefinition(OrganizationJsonLdProvider::class)->getArgument('$socialProfiles'));
+    self::assertEquals(new Reference(MappingResolver::class), $container->getDefinition(MappedJsonLdProvider::class)->getArgument('$mappingResolver'));
+    self::assertEquals(new Reference(JsonLdNodeBuilder::class), $container->getDefinition(MappedJsonLdProvider::class)->getArgument('$nodeBuilder'));
     self::assertEquals(new Reference(SocialProfiles::class), $container->getDefinition(SeoMetadata::class)->getArgument('$socialProfiles'));
     self::assertEquals(new Reference(JsonLdCollector::class), $container->getDefinition(SeoMetadata::class)->getArgument('$jsonLdCollector'));
+    self::assertEquals(new Reference(SiteVariables::class), $container->getDefinition(SocialProfiles::class)->getArgument('$siteVariables'));
   }
 
   /**
    * A service of the application implementing JsonLdProviderInterface is tagged by autoconfiguration; with the
-   * priority 0, it comes before the Organization of the bundle (-100).
+   * priority 0, it comes before the structured data of the admin (-100).
    */
   public function testTheJsonLdProvidersOfTheApplicationAreAutoconfigured(): void
   {
@@ -556,40 +691,127 @@ final class ContainerTest extends TestCase
       self::assertIsObject($provider);
       $classes[] = $provider::class;
     }
-    self::assertSame([TestJsonLdProvider::class, OrganizationJsonLdProvider::class], $classes);
+    self::assertSame([TestJsonLdProvider::class, MappedJsonLdProvider::class], $classes);
   }
 
   /**
-   * The provider of the social profiles is optional and lazy (a closure of the service, created when the profiles are
-   * read): none in seo-bundle (the container gives null in place of the closure, no error), the one of the alias of the interface when a bundle
-   * or the application gives it.
+   * The variables of the site: the providers of the tag austral_seo.site_variable_provider (explicit, no alias of an
+   * interface) by priority, seo-bundle last (-100); a provider of another bundle (domain 10, website 0) comes first.
+   * SocialProfileProviderInterface no longer exists (BREAKING).
    */
-  public function testTheProviderOfTheSocialProfilesIsOptional(): void
+  public function testTheProvidersOfTheVariablesOfTheSite(): void
   {
-    $argument = self::loadExtension()->getDefinition(SocialProfiles::class)->getArgument('$socialProfileProvider');
-    self::assertInstanceOf(ServiceClosureArgument::class, $argument);
-    $reference = $argument->getValues()[0] ?? null;
-    self::assertInstanceOf(Reference::class, $reference);
-    self::assertSame(SocialProfileProviderInterface::class, (string) $reference);
-    self::assertSame(ContainerInterface::IGNORE_ON_INVALID_REFERENCE, $reference->getInvalidBehavior());
+    $container = self::loadExtension();
+
+    self::assertSame('austral_seo.site_variable_provider', SiteVariableProviderInterface::TAG);
+    self::assertSame([['priority' => -100]], $container->getDefinition(SeoSiteVariableProvider::class)->getTag(SiteVariableProviderInterface::TAG));
+    $providers = $container->getDefinition(SiteVariables::class)->getArgument('$providers');
+    self::assertInstanceOf(TaggedIteratorArgument::class, $providers);
+    self::assertSame(SiteVariableProviderInterface::TAG, $providers->getTag());
+    self::assertFalse(interface_exists('Austral\\SeoBundle\\Seo\\SocialProfileProviderInterface'));
+    self::assertFalse($container->hasAlias('Austral\\SeoBundle\\Seo\\SocialProfileProviderInterface'));
 
     $without = $this->compiledContainer()->get(SocialProfiles::class);
     self::assertInstanceOf(SocialProfiles::class, $without);
-    // The service is absent: the compiled container gives null in place of the closure
-    self::assertNull(self::property($without, 'socialProfileProvider'), 'Without provider: null.');
-    self::assertSame([], $without->urls(new UrlContext(null, 'en')));
+    self::assertSame([], $without->urls(new UrlContext(null, 'en')), 'Without provider: no profile.');
 
     $container = self::loadExtension();
-    $container->setDefinition('test.social_profile_provider', new Definition(TestSocialProfileProvider::class, [['https://x.com/austral'], 'Austral']));
-    $container->setAlias(SocialProfileProviderInterface::class, 'test.social_profile_provider');
+    $container->setDefinition('test.website_provider', new Definition(TestSiteVariableProvider::class, [['https://x.com/website'], 'Website']))
+      ->addTag(SiteVariableProviderInterface::TAG, ['priority' => 0]);
+    $container->setDefinition('test.domain_provider', new Definition(TestSiteVariableProvider::class, [[], 'Domain']))
+      ->addTag(SiteVariableProviderInterface::TAG, ['priority' => 10]);
+    $container->getDefinition(SiteVariables::class)->setPublic(true);
     $container->getDefinition(SocialProfiles::class)->setPublic(true);
     $this->compile($container);
+
+    $classes = [];
+    $providers = self::property($container->get(SiteVariables::class), 'providers');
+    self::assertIsIterable($providers);
+    foreach ($providers as $provider)
+    {
+      self::assertIsObject($provider);
+      $classes[] = $provider instanceof TestSiteVariableProvider ? (string) $provider->name : $provider::class;
+    }
+    self::assertSame(['Domain', 'Website', SeoSiteVariableProvider::class], $classes);
     $with = $container->get(SocialProfiles::class);
     self::assertInstanceOf(SocialProfiles::class, $with);
-    $closure = self::property($with, 'socialProfileProvider');
-    self::assertInstanceOf(\Closure::class, $closure);
-    self::assertInstanceOf(TestSocialProfileProvider::class, $closure());
-    self::assertSame('@austral', $with->twitterAccount(new UrlContext(null, 'en')));
+    self::assertSame('@website', $with->twitterAccount(new UrlContext(null, 'en')));
+    self::assertSame('Domain', $with->organizationName(new UrlContext(null, 'en')));
+  }
+
+  /**
+   * The services of the JSON-LD get their services: the closed list of variables (Doctrine, the mapping of
+   * entity-bundle), the optional link generator of entity-file and property accessor of the application.
+   */
+  public function testTheServicesOfTheVariables(): void
+  {
+    $container = self::loadExtension();
+
+    self::assertEquals(new Reference('doctrine.orm.entity_manager'), $container->getDefinition(ObjectVariableDiscoverer::class)->getArgument('$entityManager'));
+    self::assertEquals(new Reference('austral.entity.mapping'), $container->getDefinition(ObjectVariableDiscoverer::class)->getArgument('$mapping'));
+    self::assertEquals(new Reference('event_dispatcher'), $container->getDefinition(ObjectVariableDiscoverer::class)->getArgument('$eventDispatcher'));
+    foreach (['$fileLinkGenerator' => 'austral.entity_file.link.generator', '$propertyAccessor' => 'property_accessor'] as $argument => $id)
+    {
+      $reference = $container->getDefinition(VariableResolver::class)->getArgument($argument);
+      self::assertInstanceOf(Reference::class, $reference);
+      self::assertSame($id, (string) $reference);
+      self::assertSame(ContainerInterface::IGNORE_ON_INVALID_REFERENCE, $reference->getInvalidBehavior());
+    }
+    self::assertSame('%austral.entity.json_ld_mapping.class%', $container->getDefinition(JsonLdMappingEntityManager::class)->getArgument('$class'));
+    // The pages chosen of a mapping: the entity of the application
+    self::assertSame('%austral.entity.json_ld_mapping_object.class%', $container->getDefinition(JsonLdMappingEntityManager::class)->getArgument('$mappingObjectClass'));
+    // Collections and related objects read only when published, file URLs on the host of the context
+    self::assertEquals(new Reference(UrlIndex::class), $container->getDefinition(VariableResolver::class)->getArgument('$urlIndex'));
+    self::assertEquals(new Reference(UrlObjectRegistry::class), $container->getDefinition(VariableResolver::class)->getArgument('$urlObjectRegistry'));
+    self::assertEquals(new Reference(UrlContextProviderInterface::class), $container->getDefinition(VariableResolver::class)->getArgument('$urlContextProvider'));
+    // The list given by the page checked with the index of the URLs
+    self::assertEquals(new Reference(UrlIndex::class), $container->getDefinition(Type\ItemListType::class)->getArgument('$urlIndex'));
+    // The lists of the pages: the list given by the controller, the resolvers (tagged, by priority), the source of the
+    // admin; the filter by a relation reads the metadata of Doctrine
+    $resolvers = $container->getDefinition(ItemListLoader::class)->getArgument('$itemListResolvers');
+    self::assertInstanceOf(TaggedIteratorArgument::class, $resolvers);
+    self::assertSame('austral_seo.json_ld_item_list_resolver', $resolvers->getTag());
+    self::assertSame(ItemListResolverInterface::TAG, $resolvers->getTag());
+    self::assertEquals(new Reference('doctrine.orm.entity_manager'), $container->getDefinition(ItemListLoader::class)->getArgument('$entityManager'));
+    self::assertSame([['channel' => 'austral_seo']], $container->getDefinition(ItemListLoader::class)->getTag('monolog.logger'));
+    // An unknown #[JsonLd] is logged in the channel of the bundle
+    self::assertEquals(new Reference(VariableCatalog::class), $container->getDefinition(MappingResolver::class)->getArgument('$variableCatalog'));
+    self::assertSame([['channel' => 'austral_seo']], $container->getDefinition(MappingResolver::class)->getTag('monolog.logger'));
+    self::assertNull(self::property($this->compiledContainer()->get(VariableResolver::class), 'fileLinkGenerator'), 'Without entity-file.');
+    self::assertInstanceOf(Generator::class, self::property($this->compiledContainer(optionalServices: true)->get(VariableResolver::class), 'fileLinkGenerator'));
+  }
+
+  /**
+   * The resolvers of the lists of the pages (tag austral_seo.json_ld_item_list_resolver) are given to ItemListLoader by
+   * priority of their tag, the highest first; none by default.
+   */
+  public function testTheResolversOfTheListsAreGivenByPriority(): void
+  {
+    $container = self::loadExtension();
+    $container->getDefinition(ItemListLoader::class)->setPublic(true);
+    $this->compile($container);
+    $resolvers = self::property($container->get(ItemListLoader::class), 'itemListResolvers');
+    self::assertIsIterable($resolvers);
+    self::assertSame([], [...$resolvers], 'No resolver by default.');
+
+    $container = self::loadExtension();
+    $container->setDefinition('test.low_resolver', new Definition(TestItemListResolver::class, [['low']]))
+      ->addTag(ItemListResolverInterface::TAG, ['priority' => 0]);
+    $container->setDefinition('test.high_resolver', new Definition(TestItemListResolver::class, [['high']]))
+      ->addTag(ItemListResolverInterface::TAG, ['priority' => 10]);
+    $container->getDefinition(ItemListLoader::class)->setPublic(true);
+    $this->compile($container);
+
+    $order = [];
+    $resolvers = self::property($container->get(ItemListLoader::class), 'itemListResolvers');
+    self::assertIsIterable($resolvers);
+    foreach ($resolvers as $resolver)
+    {
+      self::assertInstanceOf(TestItemListResolver::class, $resolver);
+      self::assertIsArray($resolver->items);
+      $order[] = $resolver->items[0];
+    }
+    self::assertSame(['high', 'low'], $order);
   }
 
   /**
@@ -599,7 +821,7 @@ final class ContainerTest extends TestCase
   {
     $container = self::loadExtension();
 
-    foreach ([JsonLdCollector::class, SeoMetadata::class] as $id)
+    foreach ([JsonLdCollector::class, SeoMetadata::class, MappedJsonLdProvider::class, SiteVariables::class, ItemListLoader::class] as $id)
     {
       self::assertSame([['channel' => 'austral_seo']], $container->getDefinition($id)->getTag('monolog.logger'), $id);
       $logger = $container->getDefinition($id)->getArgument('$logger');
@@ -620,6 +842,7 @@ final class ContainerTest extends TestCase
     );
     self::assertTrue($container->getDefinition(SeoExtension::class)->hasTag('twig.extension'));
     self::assertTrue($container->getDefinition(AllowedDomainValidator::class)->hasTag('validator.constraint_validator'));
+    self::assertTrue($container->getDefinition(KnownVariablesValidator::class)->hasTag('validator.constraint_validator'));
     foreach (self::PUBLIC_SERVICES as $controller)
     {
       self::assertTrue($container->getDefinition($controller)->hasTag('controller.service_arguments'), $controller);
@@ -645,6 +868,9 @@ final class ContainerTest extends TestCase
       ['addResolveTargetEntity', [RedirectionInterface::class, Redirection::class, []]],
       ['addResolveTargetEntity', [PasswordListInterface::class, PasswordList::class, []]],
       ['addResolveTargetEntity', [PasswordInterface::class, Password::class, []]],
+      ['addResolveTargetEntity', [JsonLdMappingInterface::class, JsonLdMapping::class, []]],
+      ['addResolveTargetEntity', [JsonLdMappingTranslateInterface::class, JsonLdMappingTranslate::class, []]],
+      ['addResolveTargetEntity', [JsonLdMappingObjectInterface::class, JsonLdMappingObject::class, []]],
     ], $definition->getMethodCalls());
     self::assertSame(
       [Events::loadClassMetadata, Events::onClassMetadataNotFound],
@@ -723,9 +949,22 @@ final class ContainerTest extends TestCase
       UrlResolver::class,
       UrlGenerator::class,
       LinkResolver::class,
+      JsonLdMappingEntityManager::class,
+      SiteVariables::class,
+      SeoSiteVariableProvider::class,
       SocialProfiles::class,
       JsonLdCollector::class,
-      OrganizationJsonLdProvider::class,
+      JsonLdTypeRegistry::class,
+      ...JsonLdKit::TYPES,
+      ObjectVariableDiscoverer::class,
+      VariableCatalog::class,
+      TemplateParser::class,
+      VariableResolver::class,
+      MappingResolver::class,
+      JsonLdItemList::class,
+      ItemListLoader::class,
+      JsonLdNodeBuilder::class,
+      MappedJsonLdProvider::class,
       SeoMetadata::class,
       SeoHead::class,
       SeoExtension::class,
@@ -737,11 +976,12 @@ final class ContainerTest extends TestCase
       ProtectionListener::class,
       ProtectionController::class,
       AllowedDomainValidator::class,
+      KnownVariablesValidator::class,
       GenerateCommand::class,
     ];
     if (\in_array(self::ADMIN_BUNDLE, $bundles, true))
     {
-      array_push($services, UrlParameterFields::class, UrlModuleLocator::class, SeoOptimizationForm::class, GooglePreviewExtension::class, UrlTree::class, UrlParameterAdmin::class, SeoOptimizationAdmin::class, RedirectionAdmin::class, PasswordListAdmin::class, FormListener::class, ListListener::class, DashboardListener::class);
+      array_push($services, UrlParameterFields::class, JsonLdMappingFields::class, JsonLdMappingInspector::class, JsonLdModuleLocator::class, JsonLdObjectLink::class, UrlModuleLocator::class, SeoOptimizationForm::class, GooglePreviewExtension::class, UrlTree::class, UrlParameterAdmin::class, SeoOptimizationAdmin::class, RedirectionAdmin::class, PasswordListAdmin::class, JsonLdMappingAdmin::class, JsonLdDefaults::class, JsonLdCustomizeAdmin::class, FormListener::class, JsonLdListListener::class, ListListener::class, DashboardListener::class);
     }
     if (\in_array(self::ELASTIC_SEARCH_BUNDLE, $bundles, true))
     {
@@ -832,6 +1072,9 @@ final class ContainerTest extends TestCase
     $container->setParameter('austral.entity.redirection.class', Redirection::class);
     $container->setParameter('austral.entity.password_list.class', PasswordList::class);
     $container->setParameter('austral.entity.password.class', Password::class);
+    $container->setParameter('austral.entity.json_ld_mapping.class', JsonLdMapping::class);
+    $container->setParameter('austral.entity.json_ld_mapping_translate.class', JsonLdMappingTranslate::class);
+    $container->setParameter('austral.entity.json_ld_mapping_object.class', JsonLdMappingObject::class);
 
     return $container;
   }

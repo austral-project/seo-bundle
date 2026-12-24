@@ -8,8 +8,8 @@ the whole document before you update the database: the [database](#database) sec
 - PHP 8.4 minimum
 - Symfony 7.4
 - Doctrine ORM 3
-- austral/cache-bundle, austral/contracts, austral/entity-bundle, austral/entity-file-bundle, austral/http-bundle and
-  austral/tools-bundle 4.0
+- austral/cache-bundle, austral/contracts, austral/entity-bundle, austral/entity-file-bundle,
+  austral/entity-translate-bundle, austral/http-bundle and austral/tools-bundle 4.0
 
 ## Update the dependencies
 
@@ -19,6 +19,14 @@ the whole document before you update the database: the [database](#database) sec
 ```
 
 All `austral/*` packages must be upgraded to `^4.0` at the same time.
+
+seo-bundle requires austral/entity-translate-bundle (the translations of the structured data). The Flex recipe registers
+it at the installation only: in an existing application, register it in `config/bundles.php`, before seo-bundle:
+
+```php
+Austral\EntityTranslateBundle\AustralEntityTranslateBundle::class => ['all' => true],
+Austral\SeoBundle\AustralSeoBundle::class => ['all' => true],
+```
 
 Import the routes of the bundle at the root of the site (the Flex recipe does it):
 
@@ -62,7 +70,9 @@ provider gives the contexts from the domains, and `austral_seo.languages` and `a
 ### Entities of the application
 
 The entities of the application are created from the skeletons `src/Skeleton/Entity/`, with PHP attributes. Replace
-`src/Entity/Austral/SeoBundle/UrlParameter.php` and `Redirection.php`, and add `PasswordList.php` and `Password.php`:
+`src/Entity/Austral/SeoBundle/UrlParameter.php` and `Redirection.php`, and add `PasswordList.php`, `Password.php`,
+`JsonLdMapping.php`, `JsonLdMappingTranslate.php` and `JsonLdMappingObject.php` (structured data, see
+[New tables](#new-tables)):
 
 Before:
 
@@ -281,12 +291,108 @@ The messages of `AllowedDomain` are translation keys of the domain `validators`
 The SEO tags of a page are rendered by `<twig:Austral:SeoHead />` (`Seo\SeoMetadata`), with `hreflang`. The sitemap and
 robots.txt are served by seo-bundle (see [Update the dependencies](#update-the-dependencies)).
 
-`<twig:Austral:SeoHead />` also renders `twitter:site` and the JSON-LD of the page (`Organization` and `WebSite` on the
-homepage, and the nodes of the JSON-LD providers of the application: see the README). The accounts of the social
-networks of social-network-bundle 3.1 (not ported to 4.0) are now in website-bundle, which gives them to seo-bundle
-through `Seo\SocialProfileProviderInterface`; the sharing fields of a page (social title, description and image) are
-the fields of its URL. The errors of the JSON-LD are logged on the channel `austral_seo`: add it to your Monolog
-handlers.
+`<twig:Austral:SeoHead />` also renders `twitter:site` and the JSON-LD of the page (the structured data set in the
+module "Structured data", and the nodes of the JSON-LD providers of the application: see the README and
+[Structured data (JSON-LD)](#structured-data-json-ld)). The accounts of the social networks of social-network-bundle
+3.1 (not ported to 4.0) are now in website-bundle, which gives them to seo-bundle as the variable of the site
+`site.sameAs` (`JsonLd\Variable\SiteVariableProviderInterface`); the sharing fields of a page (social title,
+description and image) are the fields of its URL. The errors of the JSON-LD are logged on the channel `austral_seo`:
+add it to your Monolog handlers.
+
+### Structured data (JSON-LD)
+
+The JSON-LD is set in the admin module "Structured data" (`seo/json-ld`), or by default on the entities with
+`#[JsonLd]`. A protected page (its URL, or a URL above it) has no JSON-LD at all: `JsonLdCollector` calls no
+provider, those of the application included.
+
+1. Create the entities of the application `JsonLdMapping`, `JsonLdMappingTranslate` and `JsonLdMappingObject` (see
+   [Entities of the application](#entities-of-the-application)) and the tables (see [Database](#database)).
+2. Create the roles of the module (see [Administration](#administration-admin-bundle-4)).
+3. Create the structured data of the site in the module: at least an `Organization` and a `WebSite` on the homepage
+   (target: the type of page of the homepage, with the homepage as page chosen: every language). Their defaults
+   (`%site.name%`, `%site.url%`, `%site.logo%`, `%site.sameAs%`) give the values of the site. A row is created in two
+   steps (target, type of page, domain and type, then the rest); its target and its type are then fixed.
+   The targets are the whole site, a type of page (every page, or pages chosen) and a URL (see the module
+   "Structured data" in the README). A row of the whole site also applies to the pages without object; it has the
+   variables `%page.…%` and `%site.…%` only.
+4. Test the homepage and a page of each type with the test of the rich results of Google (link in the form of a row).
+
+> **Warning:** the JSON-LD of a site is empty until its rows exist. A site that relied on the `Organization` and the
+> `WebSite` produced by seo-bundle (earlier 4.x-dev) loses them until their rows are created.
+
+`site.name` (the name of the `Organization` and of the `WebSite` by default) comes from the first provider that gives
+it: the name of the domain with domain-bundle (priority 10), then website-bundle (0), then the title suffix of
+seo-bundle (-100). With domain-bundle, check the names of the domains.
+
+A type of the catalog is disabled by its key:
+
+```yaml
+# config/packages/austral_seo.yaml
+austral_seo:
+    json_ld:
+        types:
+            faq_page: false
+```
+
+#### From an earlier 4.x-dev
+
+| Earlier 4.x-dev | 4.0 |
+|-----------------|-----|
+| `JsonLd\Provider\OrganizationJsonLdProvider` (`Organization` and `WebSite` on the homepage) | removed: create the rows `Organization` and `WebSite` of the homepage in the module "Structured data". The `@id` `<homepage URL>#organization` and `<homepage URL>#website` are kept |
+| `Seo\SocialProfileProviderInterface`, set with an alias of the interface | `JsonLd\Variable\SiteVariableProviderInterface`, set with the tag `austral_seo.site_variable_provider` and a priority |
+| `getSocialProfileUrls(UrlContext $context): array` | `getSiteValues()` returns `[SiteVariables::SAME_AS => $urls]` (`site.sameAs`) |
+| `getOrganizationName(UrlContext $context): ?string` | `getSiteValues()` returns `[SiteVariables::NAME => $name]` (`site.name`) |
+| — | `getSiteVariables(): array`, the variables added to the standard ones (`[]` when none) |
+| `new SocialProfiles($urlContextProvider, $socialProfileProvider)` | `new SocialProfiles($siteVariables)` (`JsonLd\Variable\SiteVariables`) |
+| the JSON-LD providers (`JsonLdProviderInterface`) are called on every page | not called on a protected page: such a page has no JSON-LD |
+
+A provider of social profiles of the application:
+
+```bash
+grep -rl 'Seo\\SocialProfileProviderInterface' src/ | xargs -r sed -i \
+  's/Austral\\SeoBundle\\Seo\\SocialProfileProviderInterface/Austral\\SeoBundle\\JsonLd\\Variable\\SiteVariableProviderInterface/g'
+```
+
+Then write its methods by hand:
+
+```diff
+- class SocialProfileProvider implements SocialProfileProviderInterface
++ class SocialProfileProvider implements SiteVariableProviderInterface
+  {
+-   public function getSocialProfileUrls(UrlContext $context): array { ... }
+-   public function getOrganizationName(UrlContext $context): ?string { ... }
++   public function getSiteVariables(): array
++   {
++     return [];
++   }
++
++   public function getSiteValues(UrlContext $context): array
++   {
++     return [
++       SiteVariables::SAME_AS => [...],   // the URLs of the profiles
++       SiteVariables::NAME => '...',      // the name of the organization
++     ];
++   }
+  }
+```
+
+And replace the alias of the interface by the tag:
+
+```diff
+  # config/services.yaml
+  services:
+-     Austral\SeoBundle\Seo\SocialProfileProviderInterface:
+-         alias: App\Seo\SocialProfileProvider
++     App\Seo\SocialProfileProvider:
++         tags:
++             - { name: austral_seo.site_variable_provider, priority: 20 }
+```
+
+> **Warning:** the alias `Austral\SeoBundle\Seo\SocialProfileProviderInterface` is removed (also by website-bundle):
+> a service that injects it fails when the container is compiled. Inject `JsonLd\Variable\SiteVariables`.
+
+Choose the priority: above 10 to replace domain-bundle, above 0 to replace website-bundle. A provider that gives an
+empty value leaves the variable to the next one.
 
 ### Protection
 
@@ -322,6 +428,12 @@ The roles follow the path of the module (rule of admin-bundle 4): the redirectio
 module of the URLs, renamed `url`, uses the roles `ROLE_SEO_URL...`, and the password lists `ROLE_SEO_PASSWORD_LIST...`.
 Run `php bin/console austral:admin:roles` to create them, then give them to the groups that had the roles of the
 module `seo/seo`. The role `ROLE_SEO_PROTECTION` is needed to change the protection of a URL in the SEO forms.
+
+The module "Structured data" (`seo/json-ld`, new) has the roles `ROLE_SEO_JSON_LD...`: give them to the users who set
+the structured data. Its child `seo/json-ld/customize` (the action "Customize" of the defaults) uses the same roles.
+The form of an object with a URL gets the fieldset "Structured data" (column on the right) for the users who can list
+this module. An application that builds `Bridge\Admin\Listener\FormListener` itself can pass the new optional
+argument `$jsonLdObjectLink`.
 
 The templates of 3.1 (`@AustralSeo/Admin/...`, `@AustralSeo/Form/...`, `@AustralSeo/List/...`) are removed.
 
@@ -385,6 +497,15 @@ by upgrade-bundle.
 | `austral_seo_password_list` | `id`, `name`, `created`, `updated` |
 | `austral_seo_password` | `id`, `password_list_id` (foreign key, `ON DELETE CASCADE`), `label`, `hash`, `is_active` (default `1`), `expires_at`, `created`, `updated` |
 | `austral_seo_url_parameter_password_list` | `url_parameter_id`, `password_list_id` (foreign keys, `ON DELETE CASCADE`) |
+| `austral_seo_json_ld_mapping` | `id`, `target` (`VARCHAR(16) NOT NULL DEFAULT 'class'`: `site`, `class`, `url`), `object_class`, `url_parameter_id` (foreign key, `ON DELETE CASCADE`), `domain_id`, `type_key`, `property_values` (JSON), `list_source` (JSON), `is_enabled` (default `1`), `position`, `created`, `updated`; index `austral_seo_json_ld_mapping_object_class` (`object_class`) |
+| `austral_seo_json_ld_mapping_translate` | `id`, `master_id` (foreign key to `austral_seo_json_ld_mapping`), `language`, `is_referent`, `texts` (JSON), `created`, `updated` |
+| `austral_seo_json_ld_mapping_object` | `id`, `mapping_id` (`NOT NULL`, foreign key to `austral_seo_json_ld_mapping`, `ON DELETE CASCADE`), `object_id` (`VARCHAR(64) NOT NULL`): the pages chosen of a row, and the page of a row of a URL; index `austral_seo_json_ld_mapping_object_object_id` (`object_id`); unique `austral_seo_json_ld_mapping_object_mapping` (`mapping_id`, `object_id`) |
+
+The entities of the three JSON-LD tables come from the skeletons of the bundle
+(`src/Skeleton/Entity/JsonLdMapping.php`, `JsonLdMappingTranslate.php` and `JsonLdMappingObject.php`). The recipe
+creates them at the installation only: in an existing application, copy them to `src/Entity/Austral/SeoBundle/` and
+replace `##php##` by `<?php`. Without them, Doctrine does not start. Another class is set with the parameters `austral.entity.json_ld_mapping.class`,
+`austral.entity.json_ld_mapping_translate.class` and `austral.entity.json_ld_mapping_object.class`.
 
 Then:
 

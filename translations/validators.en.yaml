@@ -4,3 +4,18 @@ austral_seo:
     invalid:                                    'The destination is neither a path of the site nor a valid http or https URL.'
   tree_page:
     parent_not_allowed:                         'An element of every domain only belongs to a page of every domain.'
+  json_ld:
+    unknown_variable:                           'Unknown variable: {{ variable }}.'
+    variable_required:                          'Choose a variable, or another source.'
+    target_required:                            'Choose a type of page.'
+    page_required:                              'Choose a page, then save to choose one of its URLs.'
+    url_required:                               'Choose a URL of the page.'
+    pages_not_of_class:                         'A page chosen no longer exists or is not a page of this type of page: remove it.'
+    same_target:                                'Another structured data already has this target (the whole site, every page of the type or URL), this domain and this type.'
+    same_pages:                                 'Another structured data of this type and this domain already has these pages: {{ pages }}.'
+    invalid_url:                                'Enter an absolute http or https URL.'
+    invalid_date:                               'Enter a date, for example 2026-12-23 or 2026-12-23T18:00:00+01:00.'
+    invalid_number:                             'Enter a number.'
+    invalid_boolean:                            'Enter true or false.'
+    filter_value_unknown:                       'A value of the filter is not an object of the chosen relation: choose the values again.'
+    url_not_of_object:                          'The URL is not a URL of the chosen page: choose one of its URLs.'

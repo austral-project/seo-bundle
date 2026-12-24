@@ -23,7 +23,8 @@ use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
 /**
  * Provider of the URL contexts of the test application, as a multi-domain bundle replaces it: the contexts of the
  * single domain, a page named "Locked parent" refused as parent (a page of one domain under which an object of every
- * domain cannot go).
+ * domain cannot go). With domains (the choices of a domain in the forms of the admin), the contexts of the site are
+ * the ones of each domain ("<domain>.site.test"); the objects keep the contexts of the single domain.
  */
 final class AdminUrlContextProvider implements UrlContextProviderInterface
 {
@@ -36,8 +37,9 @@ final class AdminUrlContextProvider implements UrlContextProviderInterface
    * AdminUrlContextProvider constructor
    *
    * @param SingleSiteUrlContextProvider $singleSiteUrlContextProvider
+   * @param list<string>                 $domains                      Identifiers of the domains of the site (none: a single domain)
    */
-  public function __construct(private readonly SingleSiteUrlContextProvider $singleSiteUrlContextProvider)
+  public function __construct(private readonly SingleSiteUrlContextProvider $singleSiteUrlContextProvider, private readonly array $domains = [])
   {
   }
 
@@ -54,7 +56,21 @@ final class AdminUrlContextProvider implements UrlContextProviderInterface
    */
   public function getContexts(): array
   {
-    return $this->singleSiteUrlContextProvider->getContexts();
+    $contexts = $this->singleSiteUrlContextProvider->getContexts();
+    if ([] === $this->domains)
+    {
+      return $contexts;
+    }
+    $domainContexts = [];
+    foreach ($this->domains as $domainId)
+    {
+      foreach ($contexts as $context)
+      {
+        $domainContexts[] = new UrlContext($domainId, $context->language);
+      }
+    }
+
+    return $domainContexts;
   }
 
   /**
@@ -78,7 +94,7 @@ final class AdminUrlContextProvider implements UrlContextProviderInterface
    */
   public function getHost(UrlContext $context): ?string
   {
-    return $this->singleSiteUrlContextProvider->getHost($context);
+    return null !== $context->domainId && \in_array($context->domainId, $this->domains, true) ? "{$context->domainId}.site.test" : $this->singleSiteUrlContextProvider->getHost($context);
   }
 
   /**

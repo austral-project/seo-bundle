@@ -21,6 +21,7 @@ use Austral\FormBundle\Field\CollectionEmbedField;
 use Austral\FormBundle\Field\TemplateField;
 use Austral\FormBundle\Layout\Fieldset;
 use Austral\FormBundle\Mapper\FormMapper;
+use Austral\SeoBundle\Bridge\Admin\JsonLdObjectLink;
 use Austral\SeoBundle\Bridge\Admin\UrlParameterFields;
 use Austral\SeoBundle\Context\UrlContextProviderInterface;
 use Austral\SeoBundle\Entity\Interfaces\TreePageInterface;
@@ -42,6 +43,10 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  *   changes all of them, empty when they differ); the parent of the object is checked there (an object of every
  *   domain only belongs to an object of every domain: UrlContextProviderInterface::isAllowedParent()), with an error
  *   in the form, before the generation refuses it;
+ * - for an object already saved, a fieldset "Structured data" in the column on the right, once for the object (not
+ *   by URL): the link to its structured data in the module "Structured data" and the number of types enabled
+ *   (JsonLdObjectLink: the list filtered on the object, only with the right to see that module); the structured data
+ *   themselves are only set in the module;
  * - a fieldset by URL (by context): SEO, search engines, social networks, protection (UrlParameterFields);
  * - the keys of the internal links in the configuration of the developers (root);
  * - a button "go to the page" by published URL.
@@ -75,6 +80,7 @@ final class FormListener
    * @param EntityManagerInterface        $entityManager
    * @param AuthorizationCheckerInterface $authorizationChecker
    * @param class-string                  $urlParameterClass     Entity of the URLs of the application
+   * @param JsonLdObjectLink|null         $jsonLdObjectLink      Link to the structured data of the object (none: no link)
    */
   public function __construct(
     private readonly UrlParameterGenerator $urlParameterGenerator,
@@ -85,6 +91,7 @@ final class FormListener
     private readonly EntityManagerInterface $entityManager,
     private readonly AuthorizationCheckerInterface $authorizationChecker,
     private readonly string $urlParameterClass,
+    private readonly ?JsonLdObjectLink $jsonLdObjectLink = null,
   ) {
   }
 
@@ -111,8 +118,7 @@ final class FormListener
     $isMultiple = \count($urlParameters) > 1;
     $mapper = $event->getMapper();
 
-    $mapper->addFieldset('devConfig', 'fieldset.dev.config')
-      ->setCollapse(true)
+    $mapper->addDevFieldset()
       ->setVisible($this->authorizationChecker->isGranted('ROLE_ROOT'))
       ->add(TemplateField::create('urlParameterLinks', self::TEMPLATE_LINK_KEYS, [], [
         'linkKey' => $this->urlObjectRegistry->getObjectClass($object).':'.$object->getId(),
@@ -144,6 +150,12 @@ final class FormListener
           }
         })],
       ]), 1000);
+
+    // The structured data of the object: one fieldset in the column on the right, under the status (not by URL)
+    if (!$event->isCreate())
+    {
+      $this->jsonLdObjectLink?->configure($mapper, $this->urlObjectRegistry->getObjectClass($object), (string) $object->getId(), $urlParameters);
+    }
 
     $entryMapper = new FormMapper('urlParameter', $this->urlParameterClass);
     $this->urlParameterFields->configure($entryMapper, $isMultiple, $isMultiple);

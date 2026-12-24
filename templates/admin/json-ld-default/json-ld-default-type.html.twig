@@ -1,0 +1,14 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # The type of a structured data by default (#[JsonLd] of an entity, not customized yet) in the list of the module
+ # "Structured data" (column "typeKey" of the rows added by JsonLdMappingAdmin::withDefaults()): its label and the badge
+ # "by default".
+ # Variables of a template of a column (list-bundle): value (the label of the type), item, cell, row, list.
+ # Override it in templates/bundles/AustralSeoBundle/admin/json-ld-default/json-ld-default-type.html.twig.
+ #}
+{%- trans_default_domain 'austral' -%}
+{{- value -}}
+{{- ' ' -}}<twig:Austral:Tag size="sm" color="secondary" value="{{ 'json_ld.default.badge'|trans({}, 'austral') }}"/>

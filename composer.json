@@ -1,7 +1,7 @@
 {
   "name": "austral/seo-bundle",
   "type": "symfony-bundle",
-  "description": "Austral Seo Bundle: URLs, redirections, SEO, sitemap, robots.txt and protection of the pages of Austral entities",
+  "description": "Austral Seo Bundle: URLs, redirections, SEO, structured data (JSON-LD), sitemap, robots.txt and protection of the pages of Austral entities",
   "keywords": [
     "austral",
     "symfony",
@@ -31,10 +31,12 @@
   },
   "require": {
     "php": ">=8.4 <9.0",
+    "ext-filter": "*",
     "austral/cache-bundle": "^4.0",
     "austral/contracts": "^4.0",
     "austral/entity-bundle": "^4.0",
     "austral/entity-file-bundle": "^4.0",
+    "austral/entity-translate-bundle": "^4.0",
     "austral/http-bundle": "^4.0",
     "austral/tools-bundle": "^4.0",
     "doctrine/collections": "^2.2 || ^3.1",
@@ -48,9 +50,11 @@
     "symfony/config": "^7.4",
     "symfony/console": "^7.4",
     "symfony/dependency-injection": "^7.4",
+    "symfony/event-dispatcher": "^7.4",
     "symfony/event-dispatcher-contracts": "^3.5",
     "symfony/http-foundation": "^7.4",
     "symfony/http-kernel": "^7.4",
+    "symfony/property-access": "^7.4",
     "symfony/rate-limiter": "^7.4",
     "symfony/routing": "^7.4",
     "symfony/security-core": "^7.4",
@@ -82,7 +86,7 @@
     "symfony/security-bundle": "^7.4"
   },
   "suggest": {
-    "austral/admin-bundle": "The modules of the URLs, of the redirections and of the password lists, the SEO of the forms of the objects, the status of their URLs in their lists (src/Bridge/Admin)",
+    "austral/admin-bundle": "The modules of the URLs, of the redirections, of the password lists and of the structured data, the SEO of the forms of the objects, the status of their URLs in their lists (src/Bridge/Admin)",
     "austral/elastic-search-bundle": "A document by URL of the indexed objects, the protected URLs excluded (src/Bridge/ElasticSearch)"
   },
   "autoload": {

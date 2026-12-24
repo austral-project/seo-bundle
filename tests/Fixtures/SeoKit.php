@@ -25,6 +25,9 @@ use Austral\SeoBundle\Context\SingleSiteUrlContextProvider;
 use Austral\SeoBundle\Context\UrlContext;
 use Austral\SeoBundle\Context\UrlContextProviderInterface;
 use Austral\SeoBundle\DependencyInjection\Configuration;
+use Austral\SeoBundle\Entity\Interfaces\JsonLdMappingInterface;
+use Austral\SeoBundle\Entity\Interfaces\JsonLdMappingObjectInterface;
+use Austral\SeoBundle\Entity\Interfaces\JsonLdMappingTranslateInterface;
 use Austral\SeoBundle\Entity\Interfaces\PasswordInterface;
 use Austral\SeoBundle\Entity\Interfaces\PasswordListInterface;
 use Austral\SeoBundle\Entity\Interfaces\RedirectionInterface;
@@ -41,6 +44,9 @@ use Austral\SeoBundle\Listener\DoctrineListener;
 use Austral\SeoBundle\Listener\EntityManagerListener;
 use Austral\SeoBundle\Listener\EntityMappingListener;
 use Austral\SeoBundle\Mapping\UrlObjectRegistry;
+use Austral\SeoBundle\Tests\Fixtures\Entity\JsonLdMapping;
+use Austral\SeoBundle\Tests\Fixtures\Entity\JsonLdMappingObject;
+use Austral\SeoBundle\Tests\Fixtures\Entity\JsonLdMappingTranslate;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Password;
 use Austral\SeoBundle\Tests\Fixtures\Entity\PasswordList;
@@ -64,8 +70,9 @@ use Symfony\Contracts\Cache\TagAwareCacheInterface;
 
 /**
  * The services of the bundle that write and read the URLs, on a SQLite database in memory: the entities of
- * tests/Fixtures/Entity, the interfaces resolved as by the compiler pass of the bundle, the Doctrine listener of the
- * bundle on the flush and the mapping of #[UrlParameterObject] made by entity-bundle.
+ * tests/Fixtures/Entity (and of the other folders given), the interfaces resolved as by the compiler pass of the
+ * bundle, the Doctrine listener of the bundle on the flush and the mapping of #[UrlParameterObject] made by
+ * entity-bundle.
  */
 final class SeoKit
 {
@@ -176,15 +183,17 @@ final class SeoKit
    * @param UrlContextProviderInterface|null $contextProvider SingleSiteUrlContextProvider by default
    * @param TagAwareCacheInterface|null      $cache           cache of the index
    * @param array<string, mixed>             $httpConfig      configuration austral_http
+   * @param list<string>                     $entityPaths     other folders of entities (tests/Fixtures/JsonLd/Entity)
    */
   public function __construct(
     array $config = [],
     ?UrlContextProviderInterface $contextProvider = null,
     ?TagAwareCacheInterface $cache = null,
     array $httpConfig = [],
+    array $entityPaths = [],
   ) {
     $ormConfiguration = new OrmConfiguration();
-    $ormConfiguration->setMetadataDriverImpl(new AttributeDriver([__DIR__.'/Entity']));
+    $ormConfiguration->setMetadataDriverImpl(new AttributeDriver([__DIR__.'/Entity', ...$entityPaths]));
     $ormConfiguration->enableNativeLazyObjects(true);
     $this->queries = new QueryLogger();
     $ormConfiguration->setMiddlewares([new Middleware($this->queries)]);
@@ -194,6 +203,9 @@ final class SeoKit
     $resolver->addResolveTargetEntity(RedirectionInterface::class, Redirection::class, []);
     $resolver->addResolveTargetEntity(PasswordListInterface::class, PasswordList::class, []);
     $resolver->addResolveTargetEntity(PasswordInterface::class, Password::class, []);
+    $resolver->addResolveTargetEntity(JsonLdMappingInterface::class, JsonLdMapping::class, []);
+    $resolver->addResolveTargetEntity(JsonLdMappingTranslateInterface::class, JsonLdMappingTranslate::class, []);
+    $resolver->addResolveTargetEntity(JsonLdMappingObjectInterface::class, JsonLdMappingObject::class, []);
     $eventManager = new EventManager();
     $eventManager->addEventListener([Events::loadClassMetadata, Events::onClassMetadataNotFound], $resolver);
 

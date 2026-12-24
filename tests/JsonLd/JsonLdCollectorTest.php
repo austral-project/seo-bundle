@@ -14,9 +14,14 @@ declare(strict_types=1);
 namespace Austral\SeoBundle\Tests\JsonLd;
 
 use Austral\SeoBundle\Context\UrlContext;
+use Austral\SeoBundle\Enum\UrlAccess;
 use Austral\SeoBundle\JsonLd\JsonLdCollector;
 use Austral\SeoBundle\JsonLd\JsonLdContext;
 use Austral\SeoBundle\Tests\Fixtures\ElasticSearch\RecordingLogger;
+use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
+use Austral\SeoBundle\Tests\Fixtures\Entity\UrlParameter;
+use Austral\SeoBundle\Tests\Fixtures\JsonLd\Entity\Recipe;
+use Austral\SeoBundle\Tests\Fixtures\JsonLdKit;
 use Austral\SeoBundle\Tests\Fixtures\TestJsonLdProvider;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -24,7 +29,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * The JSON-LD of a page: the nodes of the providers in one graph (nodes without "@type" ignored, the first node of an
  * "@id" kept, a provider that fails ignored), built once by page until kernel.reset, encoded to be written as it is in
- * a <script> (nothing when it cannot be encoded).
+ * a <script> (nothing when it cannot be encoded); no JSON-LD at all on a protected page, no provider called.
  */
 #[CoversClass(JsonLdCollector::class)]
 final class JsonLdCollectorTest extends TestCase
@@ -198,6 +203,56 @@ final class JsonLdCollectorTest extends TestCase
 
     $alone = new JsonLdCollector([new TestJsonLdProvider([], new \LogicException('Broken'))]);
     self::assertNull($alone->render($this->context()), 'Without logger, nothing else: no script.');
+  }
+
+  /**
+   * A protected page has no JSON-LD at all (as robots in SeoMetadata): no graph, no provider called, the provider of
+   * the application included, and no mapping read; protected by its access, by a protected parent (the index), or a
+   * URL not saved yet with a protected access. The same URL public has its graph again.
+   */
+  public function testAProtectedPageHasNoJsonLd(): void
+  {
+    $kit = new JsonLdKit();
+    $private = $kit->seo->page('Private');
+    $child = $kit->seo->page('Child', $private);
+    $public = $kit->seo->page('Public');
+    $recipe = new Recipe('Pancakes');
+    $kit->seo->doctrine->persist($recipe);
+    $kit->seo->save();
+    $kit->mapping('web_page', Page::class);
+    $kit->mapping('article', Recipe::class);
+    $kit->resetRequest();
+    $application = new TestJsonLdProvider([['@type' => 'Thing', 'name' => 'Application']]);
+    $collector = new JsonLdCollector([$application, $kit->provider]);
+    $graph = static function (?UrlParameter $url) use ($kit, $collector): ?array {
+      $collector->reset();
+
+      return $collector->graph($kit->page($url));
+    };
+    $types = static fn (?array $graph): array => array_column($graph['@graph'] ?? [], '@type');
+    $count = static fn (): int => \count(array_filter($kit->seo->queries->selects(), static fn (string $sql): bool => str_contains($sql, 'austral_seo_json_ld_mapping')));
+
+    self::assertSame(['Thing', 'WebPage'], $types($graph($kit->seo->url($public))), 'A public page: the application, then its WebPage.');
+    self::assertSame(['Thing', 'Recipe', 'Article'], $types($graph($kit->seo->url($recipe))), 'A public recipe.');
+    self::assertSame(2, $application->calls);
+
+    $protected = $kit->seo->protect($private);
+    $kit->resetRequest();
+    $kit->seo->queries->clear();
+    self::assertNull($graph($protected), 'Protected by its access.');
+    self::assertNull($collector->render($kit->page($protected)), 'Nothing rendered.');
+    self::assertNull($graph($kit->seo->url($child)), 'Protected by its parent (the index).');
+    $notSaved = new UrlParameter();
+    $notSaved->setObjectClass(Recipe::class);
+    $notSaved->setAccess(UrlAccess::Protected);
+    self::assertNull($graph($notSaved), 'Protected, not in the index.');
+    self::assertSame(2, $application->calls, 'No provider called on a protected page, the application one included.');
+    self::assertSame(0, $count(), 'No mapping read.');
+
+    $notSaved->setAccess(UrlAccess::Public);
+    self::assertSame(['Thing', 'Recipe', 'Article'], $types($graph($notSaved)), 'The same URL, public: the application and the defaults of its class.');
+    self::assertSame(3, $application->calls);
+    self::assertNull($kit->graph($kit->seo->url($child)), 'No JSON-LD at all in the page (SeoMetadata).');
   }
 
   /**

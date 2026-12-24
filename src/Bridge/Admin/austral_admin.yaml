@@ -58,3 +58,31 @@ austral_admin:
           class:                  Austral\SeoBundle\Bridge\Admin\PasswordListAdmin
           entity_manager:         austral.entity_manager.password_list
           translate:              female_c
+        # Structured data (JSON-LD) set without code: the whole site, a type of page (every page or the pages chosen,
+        # all their languages) or a URL, a type of the catalog and the source of each property; "duplicate" copies a
+        # mapping. Its list also shows the structured data by default of the entities (#[JsonLd]), each one with its
+        # button "customize".
+        jsonLd:
+          name:                   Structured data
+          picto:                  austral-picto/file-text
+          pictoTile:              code
+          route:                  json-ld
+          class:                  Austral\SeoBundle\Bridge\Admin\JsonLdMappingAdmin
+          entity_manager:         austral.entity_manager.json_ld_mapping
+          translate:              female_c
+          children:
+            # The action "customize" of a structured data by default (POST + CSRF token, right "create" of the module
+            # "Structured data"): no page of its own, no navigation, no tile; it has the roles of the module "Structured
+            # data" (security_key: the path of that module, change it with it).
+            customize:
+              name:               Customize the structured data
+              route:              customize
+              class:              Austral\SeoBundle\Bridge\Admin\JsonLdCustomizeAdmin
+              translate:          female_c
+              security_key:       seo/json-ld
+              navigation:
+                enabled:          false
+              tile:
+                enabled:          false
+              actions:
+                index:            index

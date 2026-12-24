@@ -36,10 +36,11 @@ use Symfony\Contracts\Service\ResetInterface;
  * - the title (title of the URL or its name) with the suffix of the context (of the homepage for an empty path);
  * - the description, the absolute canonical URL;
  * - the robots: index and follow of the context × of the URL, noindex for a protected URL;
- * - Open Graph and Twitter, twitter:site being the X (Twitter) profile of the site (SocialProfiles);
+ * - Open Graph and Twitter, twitter:site being the X (Twitter) profile of the site (SocialProfiles, from the variable
+ *   site.sameAs of SiteVariables);
  * - hreflang: the published and public URLs of the same object in the other languages of its domain, and x-default;
- * - the JSON-LD of the page (JsonLdCollector: the nodes of the JSON-LD providers, the Organization and the WebSite of
- *   the site on the homepage).
+ * - the JSON-LD of the page (JsonLdCollector: the nodes of the JSON-LD providers, the structured data set in the
+ *   admin among them).
  * Each value can be replaced by the application (setters). Rendered by the component Austral:SeoHead.
  *
  * @template T of object

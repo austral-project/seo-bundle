@@ -14,18 +14,19 @@ declare(strict_types=1);
 namespace Austral\SeoBundle\Seo;
 
 use Austral\SeoBundle\Context\UrlContext;
-use Austral\SeoBundle\Context\UrlContextProviderInterface;
+use Austral\SeoBundle\JsonLd\Variable\SiteVariables;
 
 /**
  * Austral Social Profiles.
  *
- * The social profiles of the site of a URL context, read from the optional SocialProfileProviderInterface (implemented
- * by website-bundle or the application), and the name of its organization:
- * - urls(): the valid absolute http(s) URLs of the profiles, without duplicates (sameAs of the JSON-LD Organization);
+ * The social profiles of the site of a URL context and the name of its organization, read from the variables of the
+ * site (SiteVariables, given by the SiteVariableProviderInterface of website-bundle, domain-bundle or the application):
+ * - urls(): the valid absolute http(s) URLs of the profiles (site.sameAs), without duplicates;
  * - twitterAccount(): the @account of the first X (Twitter) profile (twitter:site);
- * - organizationName(): the name given by the provider, else the title suffix of the context without its separators.
- * Without provider, there is no profile. The provider is given as a closure (!service_closure): it is created only when
- * the profiles are read (the homepage, twitter:site), not with SeoMetadata on every page.
+ * - organizationName(): the name of the site (site.name; seo-bundle gives the title suffix of the context without its
+ *   separators when no other provider gives one).
+ * Without provider of profiles, there is no profile. The providers are created only when the variables are read (the
+ * homepage, twitter:site), not with SeoMetadata on every page.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -37,21 +38,12 @@ final class SocialProfiles
   private const array TWITTER_RESERVED_PATHS = ['home', 'i', 'intent', 'share', 'search', 'hashtag', 'explore', 'settings', 'login', 'signup'];
 
   /**
-   * @var SocialProfileProviderInterface|false|null the provider once created, false without one, null until it is asked
-   */
-  private SocialProfileProviderInterface|false|null $provider = null;
-
-  /**
    * SocialProfiles constructor
    *
-   * @param UrlContextProviderInterface                        $urlContextProvider
-   * @param (\Closure(): ?SocialProfileProviderInterface)|null $socialProfileProvider Creates the provider, null when
-   *                                                                                  there is none
+   * @param SiteVariables $siteVariables
    */
-  public function __construct(
-    private readonly UrlContextProviderInterface $urlContextProvider,
-    private readonly ?\Closure $socialProfileProvider = null,
-  ) {
+  public function __construct(private readonly SiteVariables $siteVariables)
+  {
   }
 
   /**
@@ -65,14 +57,14 @@ final class SocialProfiles
    */
   public function urls(UrlContext $context): array
   {
-    $provider = $this->provider();
-    if (null === $provider)
-    {
-      return [];
-    }
+    $profiles = $this->siteVariables->getValue($context, SiteVariables::SAME_AS);
     $urls = [];
-    foreach ($provider->getSocialProfileUrls($context) as $url)
+    foreach (is_iterable($profiles) ? $profiles : [$profiles] as $url)
     {
+      if (!\is_string($url))
+      {
+        continue;
+      }
       $url = trim($url);
       if ($this->isValidUrl($url) && !\in_array($url, $urls, true))
       {
@@ -112,8 +104,7 @@ final class SocialProfiles
 
   /**
    * organizationName
-   * The name of the organization of the site of the context: the name given by the provider, else the title suffix
-   * of the context settings without its separators ("| My site" gives "My site"); null when none is known.
+   * The name of the organization of the site of the context (site.name), null when none is known.
    *
    * @param UrlContext $context
    *
@@ -121,15 +112,9 @@ final class SocialProfiles
    */
   public function organizationName(UrlContext $context): ?string
   {
-    $name = $this->stringOrNull($this->provider()?->getOrganizationName($context));
-    if (null !== $name)
-    {
-      return $name;
-    }
-    $settings = $this->urlContextProvider->getSettings($context);
-    $suffix = $this->stringOrNull($settings->titleSuffix) ?? $this->stringOrNull($settings->titleSuffixHomepage);
+    $name = $this->siteVariables->getValue($context, SiteVariables::NAME);
 
-    return null !== $suffix ? $this->stringOrNull(preg_replace('/^[\s\-|–—·:•]+|[\s\-|–—·:•]+$/u', '', $suffix)) : null;
+    return \is_string($name) ? $this->stringOrNull($name) : null;
   }
 
   /**
@@ -157,23 +142,6 @@ final class SocialProfiles
     $host = $parts['host'] ?? null;
 
     return \is_string($scheme) && \in_array(strtolower($scheme), ['http', 'https'], true) && \is_string($host) && '' !== $host;
-  }
-
-  /**
-   * provider
-   * The provider of the profiles, created on first use; null without one.
-   *
-   * @return SocialProfileProviderInterface|null
-   */
-  private function provider(): ?SocialProfileProviderInterface
-  {
-    if (null === $this->provider)
-    {
-      $provider = null !== $this->socialProfileProvider ? ($this->socialProfileProvider)() : null;
-      $this->provider = $provider instanceof SocialProfileProviderInterface ? $provider : false;
-    }
-
-    return false !== $this->provider ? $this->provider : null;
   }
 
   /**

@@ -1,0 +1,16 @@
+{#
+ # This file is part of the Austral Seo Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # The structured data of an object in its form (TemplateField "jsonLdObjectLink" of JsonLdObjectLink, fieldset
+ # "Structured data" of the column on the right, once for the object): the number of types enabled for the object, and
+ # the button to the list of the module "Structured data" filtered on the object.
+ # Variables: url (the list filtered on the object), count (the number of types enabled).
+ # Override it in templates/bundles/AustralSeoBundle/admin/json-ld-object-link/json-ld-object-link.html.twig.
+ #}
+{%- trans_default_domain 'austral' -%}
+<div class="field-row field-row-template field-row-json-ld-object-link">
+  <twig:Austral:Text value="{{ 'json_ld.objectLink.count'|trans({'%count%': count})|e }}"/>
+  <twig:Austral:Button href="{{ url }}" entitled="{{ 'json_ld.objectLink.button'|trans }}" theme="outline" size="sm"/>
+</div>

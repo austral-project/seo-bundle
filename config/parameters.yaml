@@ -5,6 +5,9 @@ parameters:
   austral.entity.redirection.class:                                     App\Entity\Austral\SeoBundle\Redirection
   austral.entity.password_list.class:                                   App\Entity\Austral\SeoBundle\PasswordList
   austral.entity.password.class:                                        App\Entity\Austral\SeoBundle\Password
+  austral.entity.json_ld_mapping.class:                                 App\Entity\Austral\SeoBundle\JsonLdMapping
+  austral.entity.json_ld_mapping_translate.class:                       App\Entity\Austral\SeoBundle\JsonLdMappingTranslate
+  austral.entity.json_ld_mapping_object.class:                          App\Entity\Austral\SeoBundle\JsonLdMappingObject
 
 ##### Doctrine Resolve target Entities
   austral.resolve_target_entities.seo:
@@ -12,3 +15,6 @@ parameters:
     Austral\SeoBundle\Entity\Interfaces\RedirectionInterface:           "%austral.entity.redirection.class%"
     Austral\SeoBundle\Entity\Interfaces\PasswordListInterface:          "%austral.entity.password_list.class%"
     Austral\SeoBundle\Entity\Interfaces\PasswordInterface:              "%austral.entity.password.class%"
+    Austral\SeoBundle\Entity\Interfaces\JsonLdMappingInterface:         "%austral.entity.json_ld_mapping.class%"
+    Austral\SeoBundle\Entity\Interfaces\JsonLdMappingTranslateInterface: "%austral.entity.json_ld_mapping_translate.class%"
+    Austral\SeoBundle\Entity\Interfaces\JsonLdMappingObjectInterface:   "%austral.entity.json_ld_mapping_object.class%"

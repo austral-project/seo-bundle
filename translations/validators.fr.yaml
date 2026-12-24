@@ -4,3 +4,18 @@ austral_seo:
     invalid:                                    "La destination n'est ni un chemin du site ni une URL http ou https valide."
   tree_page:
     parent_not_allowed:                         "Un élément pour tous les domaines ne peut appartenir qu'à une page pour tous les domaines."
+  json_ld:
+    unknown_variable:                           'Variable inconnue : {{ variable }}.'
+    variable_required:                          'Choisissez une variable, ou une autre source.'
+    target_required:                            'Choisissez un type de page.'
+    page_required:                              'Choisissez une page, puis enregistrez pour choisir une de ses URL.'
+    url_required:                               "Choisissez une URL de la page."
+    pages_not_of_class:                         "Une page choisie n'existe plus ou n'est pas une page de ce type de page : retirez-la."
+    same_target:                                'Une autre donnée structurée a déjà cette cible (tout le site, toutes les pages du type ou URL), ce domaine et ce type.'
+    same_pages:                                 'Une autre donnée structurée de ce type et de ce domaine a déjà ces pages : {{ pages }}.'
+    invalid_url:                                'Saisissez une URL absolue http ou https.'
+    invalid_date:                               'Saisissez une date, par exemple 2026-12-23 ou 2026-12-23T18:00:00+01:00.'
+    invalid_number:                             'Saisissez un nombre.'
+    invalid_boolean:                            'Saisissez true ou false.'
+    filter_value_unknown:                       "Une valeur du filtre n'est pas un objet de la relation choisie : choisissez à nouveau les valeurs."
+    url_not_of_object:                          "L'URL n'est pas une URL de la page choisie : choisissez une de ses URL."
