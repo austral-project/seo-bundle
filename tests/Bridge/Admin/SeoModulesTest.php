@@ -24,7 +24,9 @@ use Austral\SeoBundle\Tests\Fixtures\Admin\Entity\User;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
 use Austral\SeoBundle\Tests\Fixtures\Entity\PasswordList;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Redirection;
-use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Tester\CommandTester;
 
 /**
  * The modules of the bridge (URLs, redirections, password lists), the SEO of the form of an object with a URL and the
@@ -290,6 +292,44 @@ final class SeoModulesTest extends AdminWebTestCase
   }
 
   /**
+   * testTheRolesOfTheProtectionAreCreatedAndGivenByTheGroups
+   * The two roles of the protected URLs: created by austral:admin:roles, translated switches in the form of the groups.
+   *
+   * @return void
+   */
+  public function testTheRolesOfTheProtectionAreCreatedAndGivenByTheGroups(): void
+  {
+    $application = new Application(self::$kernel ?? throw new \LogicException('No kernel.'));
+    $tester = new CommandTester($application->find('austral:admin:roles'));
+    $names = ['ROLE_SEO_PROTECTION' => 'Seo - protection', 'ROLE_SEO_PROTECTED_ACCESS' => 'Seo - protected-access'];
+
+    $tester->execute(['--dry-run' => true]);
+    foreach (array_keys($names) as $role)
+    {
+      self::assertStringContainsString($role, $tester->getDisplay());
+      self::assertNull($this->doctrine()->getRepository(Role::class)->findOneBy(['role' => $role]));
+    }
+    $tester->execute([]);
+    $tester->assertCommandIsSuccessful();
+    foreach ($names as $role => $name)
+    {
+      self::assertSame($name, $this->doctrine()->getRepository(Role::class)->findOneBy(['role' => $role])?->getName());
+    }
+    $tester->execute([]);
+    self::assertStringContainsString('All the roles of the modules exist.', $tester->getDisplay(), 'Created once.');
+
+    $this->login('root');
+    $crawler = $this->client->request('GET', '/austral-admin/security/groups/new');
+    self::assertResponseIsSuccessful();
+    foreach (array_keys($names) as $role)
+    {
+      self::assertCount(1, $crawler->filter("input[type=\"checkbox\"][name=\"form[{$role}]\"]"));
+    }
+    self::assertStringContainsString('Change the protection of the pages', $crawler->filter('form[name="form"]')->text());
+    self::assertStringContainsString('Open the protected pages of the site', $crawler->filter('form[name="form"]')->text());
+  }
+
+  /**
    * A search in the module of the URLs: a flat list, the sub-pages found at their level.
    */
   public function testASearchInTheModuleOfTheUrlsIsAFlatList(): void
@@ -365,6 +405,70 @@ final class SeoModulesTest extends AdminWebTestCase
     self::assertNull($this->doctrine()->getRepository(Redirection::class)->findOneBy(['urlSource' => 'old-page']));
   }
 
+  /**
+   * @return iterable<string, array{string, string, string|null}>
+   */
+  public static function destinationsOfTheForm(): iterable
+  {
+    yield 'itself' => ['old-page', '301', 'The destination is the source of the redirection'];
+    yield 'itself with slashes and a query' => ['/old-page/?from=mail', '302', 'The destination is the source of the redirection'];
+    yield 'empty' => ['', '301', 'Enter a destination'];
+    yield 'empty, gone' => ['', '410', null];
+    yield 'homepage' => ['/', '301', null];
+  }
+
+  /**
+   * A destination is required but for a redirection 410, and is never the source of the redirection.
+   */
+  #[DataProvider('destinationsOfTheForm')]
+  public function testTheDestinationOfARedirection(string $urlDestination, string $statusCode, ?string $error): void
+  {
+    $this->login('root');
+
+    $crawler = $this->client->request('GET', '/austral-admin/seo/redirection/new');
+    $form = $crawler->filter('form[name="form"]')->form();
+    $form['form[urlSource]'] = '/old-page';
+    $form['form[urlDestination]'] = $urlDestination;
+    $form['form[statusCode]'] = $statusCode;
+    $crawler = $this->client->submit($form);
+
+    $redirection = $this->doctrine()->getRepository(Redirection::class)->findOneBy(['urlSource' => 'old-page']);
+    if (null !== $error)
+    {
+      self::assertResponseStatusCodeSame(422);
+      self::assertStringContainsString($error, $crawler->filter('body')->text());
+      self::assertNull($redirection);
+
+      return;
+    }
+    self::assertResponseRedirects();
+    self::assertInstanceOf(Redirection::class, $redirection);
+    self::assertSame((int) $statusCode, $redirection->getStatusCode());
+  }
+
+  /**
+   * A redirection to the homepage (saved as an empty path) is saved again without error.
+   */
+  public function testARedirectionToTheHomepageIsSavedAgain(): void
+  {
+    $redirection = new Redirection();
+    $redirection->setLanguage('en')->setUrlSource('old-page')->setUrlDestination('/');
+    $this->doctrine()->persist($redirection);
+    $this->doctrine()->flush();
+    $this->login('root');
+
+    $crawler = $this->client->request('GET', "/austral-admin/seo/redirection/{$redirection->getId()}/edit");
+    $form = $crawler->filter('form[name="form"]')->form();
+    self::assertSame('/', $form['form[urlDestination]']->getValue());
+    $form['form[urlSource]'] = 'older-page';
+    $this->client->submit($form);
+
+    self::assertResponseRedirects();
+    $redirection = $this->doctrine()->getRepository(Redirection::class)->findOneBy(['urlSource' => 'older-page']);
+    self::assertInstanceOf(Redirection::class, $redirection);
+    self::assertSame('', $redirection->getUrlDestination());
+  }
+
   public function testTheModuleOfThePasswordLists(): void
   {
     $this->login('root');
@@ -384,7 +488,6 @@ final class SeoModulesTest extends AdminWebTestCase
    * The block of the dashboard uses a message of the domain austral+intl-icu: the tiles of the numbers of URLs, links
    * to the module of the URLs for a user who can list it.
    */
-  #[RequiresPhpExtension('intl')]
   public function testTheDashboardCountsTheUrls(): void
   {
     $this->page('About');

@@ -676,6 +676,30 @@ final class UrlParameterGeneratorTest extends TestCase
     self::assertSame([], $kit->generator->getPendingRows($page));
   }
 
+  /**
+   * An object created then saved in the request is still "new" (getIsCreate()): its saved URL is prepared again, not a
+   * second one (refused by the unique index of the URLs).
+   */
+  public function testTheUrlsOfAnObjectJustSavedArePreparedAgain(): void
+  {
+    $kit = new SeoKit();
+    $page = new Page('Offer');
+    $kit->doctrine->persist($page);
+    $row = $kit->generator->prepare($page)[$kit->context()->getKey()];
+    $kit->doctrine->persist($row->setStatus(PublicationStatus::Draft));
+    $kit->doctrine->flush();
+    self::assertTrue($page->getIsCreate());
+
+    $again = $kit->generator->prepare($page);
+    self::assertSame([$kit->context()->getKey() => $row], $again);
+    self::assertSame([], $kit->generator->getPendingRows($page));
+    $kit->doctrine->persist($row->setStatus(PublicationStatus::Published));
+    $kit->doctrine->flush();
+
+    self::assertSame(PublicationStatus::Published, $kit->url($page)?->getStatus());
+    self::assertSame(['Offer' => 'offer'], $kit->paths());
+  }
+
   public function testAnObjectWithoutUrlHasNothingToPrepare(): void
   {
     $kit = new SeoKit();

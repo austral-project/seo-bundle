@@ -10,7 +10,7 @@
  #}
 {%- trans_default_domain 'austral' -%}
 <!DOCTYPE html>
-<html lang="{{ url_parameter.language }}">
+<html lang="{{ url_parameter.language|replace({'_': '-'}) }}">
 <head>
   <meta charset="UTF-8">
   <meta name="robots" content="noindex, nofollow">

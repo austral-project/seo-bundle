@@ -87,7 +87,7 @@ fields:
     entitled:                                   Sharing image
   access:
     entitled:                                   Access
-    information:                                A protected page and its sub-pages only open with a password of one of the lists chosen, or to the logged users without list.
+    information:                                A protected page and its sub-pages only open with a password of one of the lists chosen. Without list, they open to the users who have the role ROLE_SEO_PROTECTED_ACCESS (by default).
   passwordLists:
     entitled:                                   Password lists
     information:                                A password of one of these lists opens the page.
@@ -211,6 +211,10 @@ seoOptimization:
     titles:                                     Titles & descriptions
     urls:                                       Urls
     google:                                     Google results
+
+roles:
+  protection:                                   Change the protection of the pages
+  protected-access:                             Open the protected pages of the site
 
 protection:
   title:                                        Protected page

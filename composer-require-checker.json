@@ -23,6 +23,8 @@
     "Austral\\AdminBundle\\Dashboard\\Status",
     "Austral\\AdminBundle\\Dashboard\\Tile",
     "Austral\\AdminBundle\\Page\\ListUrlStore",
+    "Austral\\AdminBundle\\Security\\ModuleRoles",
+    "Austral\\AdminBundle\\Security\\ModuleRolesFactory",
     "Austral\\ElasticSearchBundle\\Configuration\\ElasticSearchConfiguration",
     "Austral\\ElasticSearchBundle\\Event\\ElasticSearchSelectObjectsEvent",
     "Austral\\ElasticSearchBundle\\Mapping\\ElasticSearchMapping",

@@ -1,5 +1,5 @@
 /*
- * This file is part of the Austral ContentBlock Bundle package.
+ * This file is part of the Austral Seo Bundle package.
  *
  * (c) Austral <support@austral.dev>
  *
@@ -15,10 +15,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS = path.resolve(__dirname, "assets");
 
 /**
- * Scripts and styles of content-block-bundle in the administration: the editor of the blocks (component
- * content-block-editor of the field ContentBlockField).
+ * Scripts and styles of seo-bundle in the administration: the preview of the result of Google and the page "SEO
+ * optimization".
  *
- * The bundle ships no build. admin-bundle detects this file (vendor/austral/content-block-bundle/encore.mjs) and calls
+ * The bundle ships no build. admin-bundle detects this file (vendor/austral/seo-bundle/encore.mjs) and calls
  * this function when it configures the build of the administration (configureAustralAdmin() of its encore.mjs): the
  * files returned in "admin" are added to the entry of the administration, after the scripts of admin-bundle.
  *
@@ -27,7 +27,7 @@ const ASSETS = path.resolve(__dirname, "assets");
  * @param {object} context.options The options given to configureAustralAdmin().
  * @return {{admin: string[]}} The files added to the entry of the administration.
  */
-export default function configureAustralContentBlock(Encore, context = {})
+export default function configureAustralSeo(Encore, context = {})
 {
   return {
     admin: [path.join(ASSETS, "admin.js")]

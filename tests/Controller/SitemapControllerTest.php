@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Austral\SeoBundle\Tests\Controller;
 
 use Austral\SeoBundle\Context\UrlContext;
+use Austral\SeoBundle\Context\UrlContextSettings;
 use Austral\SeoBundle\Controller\SitemapController;
 use Austral\SeoBundle\Routing\UrlGenerator;
 use Austral\SeoBundle\Sitemap\SitemapBuilder;
@@ -141,6 +142,26 @@ final class SitemapControllerTest extends TestCase
     $kit->page('Contact');
     $kit->save();
     self::assertStringContainsString('https://www.site.test/contact', (string) $controller->index($request)->getContent());
+  }
+
+  /**
+   * The indexing of a context is disabled in its settings (a domain): no URL any more, whatever the cache holds.
+   */
+  public function testTheSitemapOfAContextNoLongerIndexed(): void
+  {
+    $cache = new TagAwareAdapter(new ArrayAdapter());
+    $provider = new MultiDomainUrlContextProvider([new UrlContext('a', 'fr')], ['a' => 'www.site.test']);
+    $kit = new SeoKit([], $provider, $cache);
+    $kit->page('About');
+    $kit->save();
+    $request = $this->request($kit);
+    $controller = $this->controller($kit, $cache);
+    self::assertCount(1, $this->xml($controller->index($request))->url);
+
+    $provider->settings['domain-a_fr'] = new UrlContextSettings(false);
+
+    self::assertCount(0, $this->xml($controller->index($request))->url);
+    self::assertCount(0, $this->xml($controller->context($request, 'domain-a_fr', 1))->url);
   }
 
   /**

@@ -13,7 +13,11 @@ A URL has an access: `public` (default) or `protected` (`Austral\SeoBundle\Enum\
 | protected, without password list | the users with the role `austral_seo.protection.role` (`ROLE_SEO_PROTECTED_ACCESS` by default) or `ROLE_ROOT` only |
 | protected, with password lists | the users with the role, and the visitors who gave a valid password of one of the lists of the URL |
 
-The roles are checked with `isGranted()` of the authorization checker of Symfony: security-bundle is not needed.
+The roles are checked with `isGranted()` of the authorization checker of Symfony: security-bundle is not needed. With
+admin-bundle, the module `seo` declares the role of the configuration and `ROLE_SEO_PROTECTION` (see below): the command
+`austral:admin:roles` creates them, and the form of the groups gives them. A value that is not a role to give
+(`IS_AUTHENTICATED_FULLY`, `ROLE_ADMIN_ACCESS`...) is not declared. After a change of `protection.role`, run the command
+again; the former role stays in the database.
 
 The URLs under a protected URL (path `<parent>/...`) are protected too, by the password lists of their nearest
 protected parent. The effective access is computed in the index of the URLs, which is dropped when a URL or a password
@@ -51,7 +55,8 @@ use Austral\SeoBundle\Entity\Interfaces\UrlParameterInterface;
 use Austral\SeoBundle\Routing\UrlResolver;
 
 $resolved = $urlResolver->resolve($slug);
-if ($resolved instanceof UrlParameterInterface)
+// resolve() also returns the drafts, and the redirections
+if ($resolved instanceof UrlParameterInterface && $resolved->isPublished())
 {
   $urlResolver->setRequestUrlParameter($request, $resolved);
 }
@@ -88,10 +93,14 @@ The route `austral_seo_protection_unlock` (`POST /austral-seo/unlock`, `Protecti
 1. checks the CSRF token: 400 when it is invalid or when there is no CSRF token manager
    (`framework.csrf_protection`);
 2. consumes a token of the rate limiter by IP `austral_seo_unlock` (5 attempts a minute by default);
-3. finds the URL in the current context: the same 404 when it does not exist, is not published, or needs no password;
+3. finds the URL in the contexts of the host of the request, in every language: the same 404 when it does not exist, is
+   a URL of another host, is not published, or needs no password;
 4. reads the rate limiter by URL `austral_seo_unlock_url` (20 refused attempts a minute by default);
 5. checks the password against the valid passwords of the lists of the URL; a refused password consumes a token of
    the rate limiter by URL.
+
+The route has no language, and does not need one: the visitor goes back to the page in its language. An application that
+already gives it one (a route of the same name, `/{_locale}/austral-seo/unlock`) can keep it.
 
 It always redirects (303) to the URL of the page, computed again (never a URL sent by the client); an error is given to
 the form by a flash message.

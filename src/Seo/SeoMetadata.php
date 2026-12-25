@@ -338,7 +338,8 @@ class SeoMetadata implements ResetInterface
   /**
    * getAlternates
    * The hreflang of the page: an alternative by language with a published and public URL of the same object, then
-   * x-default (the first context). Nothing when the page has no other language.
+   * x-default (the first context). A language with a territory is written "fr-FR" (never "fr_FR"). Nothing when the
+   * page has no other language.
    *
    * @return list<array{hreflang: string, url: string}>
    */
@@ -369,7 +370,7 @@ class SeoMetadata implements ResetInterface
           $href = $this->urlGenerator->generate($url, [], null, UrlGeneratorInterface::ABSOLUTE_URL);
           if (null !== $href)
           {
-            $alternates[] = ['hreflang' => $url->getLanguage(), 'url' => $href];
+            $alternates[] = ['hreflang' => str_replace('_', '-', $url->getLanguage()), 'url' => $href];
             $default ??= $href;
           }
         }

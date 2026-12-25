@@ -278,6 +278,22 @@ final class SeoMetadataTest extends TestCase
     ], $metadata->getAlternates());
   }
 
+  /**
+   * hreflang only knows "fr-FR", og:locale "fr_FR".
+   */
+  public function testTheAlternatesOfLanguagesWithATerritory(): void
+  {
+    $kit = new SeoKit(['languages' => ['fr_FR', 'en_GB']]);
+    $page = $kit->page('About');
+    $kit->save();
+    $metadata = $this->metadata($kit);
+
+    $metadata->setUrlParameter($kit->url($page, $kit->context('fr_FR')));
+
+    self::assertSame(['fr-FR', 'en-GB', 'x-default'], array_column($metadata->getAlternates(), 'hreflang'));
+    self::assertSame('fr_FR', $metadata->getOpenGraph()['og:locale'] ?? null);
+  }
+
   public function testTheAlternatesOfTheDomainOnTheirHost(): void
   {
     $contexts = [new UrlContext('a', 'fr'), new UrlContext('a', 'en'), new UrlContext('b', 'fr')];

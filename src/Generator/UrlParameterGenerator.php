@@ -135,7 +135,8 @@ class UrlParameterGenerator implements ResetInterface
     {
       return [];
     }
-    $saved = $object->getIsCreate() ? [] : $this->rowsOf($this->urlObjectRegistry->getObjectClass($object), $object->getId());
+    // Never getIsCreate(): an object created then saved in the same request is still "new" for entity-bundle
+    $saved = $this->rowsOf($this->urlObjectRegistry->getObjectClass($object), $object->getId());
     $pending = $this->pending[spl_object_id($object)]['rows'] ?? [];
     // As in 3.1, a translated object shows the URLs of the language of its current translation
     $language = $object instanceof TranslateMasterInterface ? $object->getLanguageCurrent() : null;

@@ -22,6 +22,7 @@ use Austral\SeoBundle\EntityManager\RedirectionEntityManager;
 use Austral\SeoBundle\EntityManager\UrlParameterEntityManager;
 use Austral\SeoBundle\Index\IndexedUrl;
 use Austral\SeoBundle\Mapping\UrlObjectRegistry;
+use Austral\SeoBundle\Validator\UrlDestinationRules;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\NonUniqueResultException;
 use Symfony\Component\HttpFoundation\Request;
@@ -30,10 +31,11 @@ use Symfony\Component\HttpFoundation\Request;
  * Austral Url Resolver.
  *
  * The URL of a path in a context (the current one by default): one indexed query; when no URL has this path, the
- * active redirection of the path in the same context; null otherwise (404). The front controller that displays the
- * page keeps the URL in the attribute REQUEST_ATTRIBUTE of the request (setRequestUrlParameter()): the protection
- * (ProtectionListener) and the SEO of the page (SeoMetadata) read it there. The object of a URL is loaded by
- * resolveObject(): one query, its translations included, none when Doctrine already holds it.
+ * active redirection of the path in the same context, but never a redirection to itself; null otherwise (404). The
+ * front controller that displays the page keeps the URL in the attribute REQUEST_ATTRIBUTE of the request
+ * (setRequestUrlParameter()): the protection (ProtectionListener) and the SEO of the page (SeoMetadata) read it there.
+ * The object of a URL is loaded by resolveObject(): one query, its translations included, none when Doctrine already
+ * holds it.
  *
  * @template T of object
  *
@@ -67,7 +69,8 @@ class UrlResolver
   /**
    * resolve
    * The URL of a path, or the active redirection of the path, or null. The path is used as given: it must be decoded
-   * already (a route parameter, a path of the index), it is never decoded again (no double decoding).
+   * already (a route parameter, a path of the index), it is never decoded again (no double decoding). A redirection to
+   * its own path (saved before the form refused it) is ignored: the browser would follow it endlessly.
    *
    * @param string          $path    Decoded path of the request, with or without its slashes
    * @param UrlContext|null $context The current context by default
@@ -81,8 +84,18 @@ class UrlResolver
     $context ??= $this->urlContextProvider->getCurrentContext();
     $path = trim($path, '/');
 
-    return $this->urlParameterEntityManager->getRepository()?->retrieveByPath($context, $path)
-      ?? $this->redirectionEntityManager->getRepository()?->retrieveActiveBySource($context, $path);
+    $urlParameter = $this->urlParameterEntityManager->getRepository()?->retrieveByPath($context, $path);
+    if (null !== $urlParameter)
+    {
+      return $urlParameter;
+    }
+    $redirection = $this->redirectionEntityManager->getRepository()?->retrieveActiveBySource($context, $path);
+    if (null !== $redirection && RedirectionInterface::STATUS_CODE_GONE !== $redirection->getStatusCode() && UrlDestinationRules::isSamePath($path, (string) $redirection->getUrlDestination()))
+    {
+      return null;
+    }
+
+    return $redirection;
   }
 
   /**

@@ -27,6 +27,11 @@ use Symfony\Component\Config\Definition\ConfigurationInterface;
 class Configuration implements ConfigurationInterface
 {
   /**
+   * Role of the users who open every protected URL, by default ("protection.role").
+   */
+  public const string PROTECTION_ROLE = 'ROLE_SEO_PROTECTED_ACCESS';
+
+  /**
    * {@inheritDoc}
    */
   public function getConfigTreeBuilder(): TreeBuilder
@@ -81,7 +86,7 @@ class Configuration implements ConfigurationInterface
             ->scalarNode('role')
               ->info('Role of the users who open every protected URL, the only ones to open a protected URL without password list (ROLE_ROOT always does)')
               ->cannotBeEmpty()
-              ->defaultValue('ROLE_SEO_PROTECTED_ACCESS')
+              ->defaultValue(self::PROTECTION_ROLE)
             ->end()
             ->integerNode('session_ttl')->min(0)->defaultValue(0)->info('Seconds a password stays valid in the session, 0 for the life of the session')->end()
           ->end()

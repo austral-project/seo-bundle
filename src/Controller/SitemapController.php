@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\SeoBundle\Controller;
 
+use Austral\SeoBundle\Context\UrlContext;
 use Austral\SeoBundle\Index\UrlIndex;
 use Austral\SeoBundle\Sitemap\SitemapBuilder;
 use Symfony\Component\HttpFoundation\Request;
@@ -28,8 +29,9 @@ use Twig\Environment;
  * Routes austral_seo_sitemap (/sitemap.xml: the sitemap of the context of the host, or the sitemap index when the
  * host has several contexts or more than 50 000 URLs) and austral_seo_sitemap_context (/sitemap-{context}-{page}.xml:
  * a page of the sitemap of a context). The XML is kept in the tag-aware pool of cache-bundle with the index of the
- * URLs (invalidated with it), by host: the absolute URLs come from the host of the request, which must be checked by
- * framework.trusted_hosts. The templates are overridden in templates/bundles/AustralSeoBundle/sitemap/.
+ * URLs (invalidated with it), by host and by contexts indexed: the absolute URLs come from the host of the request,
+ * which must be checked by framework.trusted_hosts. The templates are overridden in
+ * templates/bundles/AustralSeoBundle/sitemap/.
  *
  * @template T of object
  *
@@ -74,7 +76,7 @@ final class SitemapController
     {
       throw new NotFoundHttpException('No sitemap for this host.');
     }
-    $content = $this->cached('index.'.md5($request->getHost()), function () use ($contexts): string {
+    $content = $this->cached("index.{$this->cacheVersion($request)}", function () use ($contexts): string {
       if ($this->sitemapBuilder->needsIndex($contexts))
       {
         return $this->twig->render(self::TEMPLATE_INDEX, ['sitemaps' => $this->sitemapBuilder->getSitemaps($contexts)]);
@@ -105,11 +107,26 @@ final class SitemapController
     {
       throw new NotFoundHttpException('Unknown sitemap.');
     }
-    $content = $this->cached("{$urlContext->getKey()}.{$page}.".md5($request->getHost()), fn (): string => $this->twig->render(self::TEMPLATE_SITEMAP, [
+    $content = $this->cached("{$urlContext->getKey()}.{$page}.{$this->cacheVersion($request)}", fn (): string => $this->twig->render(self::TEMPLATE_SITEMAP, [
       'urls' => $this->sitemapBuilder->getUrls($urlContext, $page),
     ]));
 
     return $this->response($content);
+  }
+
+  /**
+   * cacheVersion
+   * What changes the sitemaps without a change of URL: the host, and the contexts indexed (settings of the contexts).
+   *
+   * @param Request $request
+   *
+   * @return string
+   */
+  private function cacheVersion(Request $request): string
+  {
+    $keys = array_map(static fn (UrlContext $context): string => $context->getKey(), $this->sitemapBuilder->getIndexedContexts());
+
+    return md5(implode('|', [$request->getHost(), ...$keys]));
   }
 
   /**

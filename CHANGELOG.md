@@ -12,6 +12,9 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Added
 
+- `Validator\UrlDestinationRules::isSamePath()`: whether the destination of a redirection is its own source.
+- `symfony/polyfill-intl-messageformatter` is required: the ICU translations of the bundle failed (error 500 of the
+  dashboard) without the `intl` extension of PHP.
 - Dashboard, as in 3.1: the numbers of URLs are tiles of the admin (`DashboardEvent::addTile()`: published, drafts and unpublished), links to the module of the URLs for a user who can list it; the statuses index and follow of the current context and sitemap (`addStatus()`).
 - Structured data (JSON-LD) set in the admin, without code (see the README, "Structured data (JSON-LD)"):
   - catalog of schema.org types (`JsonLd\Catalog\`: `JsonLdTypeInterface`, `AbstractJsonLdType`, `JsonLdProperty`,
@@ -135,6 +138,8 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
   - SEO fieldset by URL in the forms of the objects with a URL (preview of the result of Google, counter of
     characters, search engines, social networks, protection), with a form error for a parent that is not allowed;
   - role `ROLE_SEO_PROTECTION` (or `ROLE_ROOT`) to change the protection of a URL; read only otherwise;
+  - the module `seo` declares `ROLE_SEO_PROTECTION` and the role of `austral_seo.protection.role`: created by
+    `austral:admin:roles`, given in the form of the groups (translations `roles.protection`, `roles.protected-access`);
   - in the lists of the objects with a URL: a column of the status of the URL by context, changed from the list with
     the toggle right of the module of the URLs (read only otherwise; "URL status" with a single context), a column
     "URL access" (padlock and context of each protected URL), always shown, and a filter on the status;
@@ -197,6 +202,12 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Changed
 
+- **BREAKING** `Controller\ProtectionController::__construct()` takes `UrlContextProviderInterface` after `UrlGenerator`.
+- **BREAKING** `Routing\UrlResolver::resolve()` returns `null` for an active redirection to its own path (it never ended).
+- **BREAKING** The form of a redirection refuses an empty destination (but for a 410) and a destination that is the
+  source (`austral_seo.redirection.destination_required` and `same_path`, domain `validators`); the homepage is shown `/`.
+- **BREAKING** The sitemap of a context whose indexing is disabled is empty, and is not in the sitemap index any more; its
+  URLs are not alternates of the other languages in the sitemaps. `Sitemap\SitemapBuilder::getIndexedContexts()`.
 - Admin: the fieldset `devConfig` added by `Bridge\Admin\Listener\FormListener` to the form of an object with URLs is added by `FormMapper::addDevFieldset()` of form-bundle: always at the top of the form. Requires form-bundle with `FormMapper::addDevFieldset()`
 - **BREAKING** The SEO title, description and canonical and the social title and description of a URL are plain texts (rule `text` of entity-bundle): `L'été & co` is saved as typed, and no longer as `L&#039;été &amp; co`. Convert the values already saved, see [UPGRADE-4.0](UPGRADE-4.0.md)
 - **BREAKING** New entities of the application `JsonLdMapping`, `JsonLdMappingTranslate` and `JsonLdMappingObject`
@@ -252,6 +263,13 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Fixed
 
+- Protection: on a site in several languages, the right password answered 404 out of the first language, as the route
+  `austral_seo_protection_unlock` has no language. The URL is searched in every context of the host of the request, never
+  in another host.
+- `hreflang` of a language with a territory: `fr-FR`, no longer `fr_FR` (`Austral:SeoHead` and sitemap).
+- `Generator\UrlParameterGenerator::prepare()` called again on an object created in the same request, after its flush,
+  gives its saved URLs: it made new ones, refused by the unique index.
+- French translations: "Aller sur la page", "Statut global", "Générée automatiquement ?" and the help of the sitemap.
 - No URL is created or loaded when an entity is read (`postLoad`): the URLs of all the domains and languages are no
   longer loaded on each request.
 - The services keep nothing from one request to the next (`kernel.reset`).

@@ -2,6 +2,9 @@ austral_seo:
   allowed_domain:
     not_allowed:                                'Le domaine "{{ domain }}" n''est pas autorisé pour la redirection.'
     invalid:                                    "La destination n'est ni un chemin du site ni une URL http ou https valide."
+  redirection:
+    destination_required:                       "Saisissez une destination : seule une redirection 410 n'en a pas."
+    same_path:                                  "La destination est la source de la redirection : la page se redirigerait vers elle-même sans fin."
   tree_page:
     parent_not_allowed:                         "Un élément pour tous les domaines ne peut appartenir qu'à une page pour tous les domaines."
   json_ld:

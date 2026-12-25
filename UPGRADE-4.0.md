@@ -281,7 +281,11 @@ A redirection always belongs to a context (domain + language). Its destination i
 query and fragment (`/search?q=shoes`), or an absolute `http`/`https` URL whose host is in
 `austral_seo.redirection.allowed_domains`. `\`, spaces, control characters, `//` at the start, `@` in the authority
 and other schemes are refused: `Redirection::setUrlDestination()` stores `null` for such a value. An internal
-destination is stored without the `/` around its path: the site builds the `Location` with a `/` before it.
+destination is stored without the `/` around its path: the site builds the `Location` with a `/` before it, and the
+prefix of its routes when they have one (`/{_locale}/{slug}`).
+
+The form of a redirection refuses an empty destination (but for a 410) and a destination that is its own source;
+`UrlResolver::resolve()` ignores a redirection to itself already in the database.
 
 The messages of `AllowedDomain` are translation keys of the domain `validators`
 (`austral_seo.allowed_domain.not_allowed`, `austral_seo.allowed_domain.invalid`).
@@ -289,7 +293,8 @@ The messages of `AllowedDomain` are translation keys of the domain `validators`
 ### SEO of the pages, sitemap and robots.txt
 
 The SEO tags of a page are rendered by `<twig:Austral:SeoHead />` (`Seo\SeoMetadata`), with `hreflang`. The sitemap and
-robots.txt are served by seo-bundle (see [Update the dependencies](#update-the-dependencies)).
+robots.txt are served by seo-bundle (see [Update the dependencies](#update-the-dependencies)). The pages of a context
+whose indexing is disabled are not in the sitemap.
 
 `<twig:Austral:SeoHead />` also renders `twitter:site` and the JSON-LD of the page (the structured data set in the
 module "Structured data", and the nodes of the JSON-LD providers of the application: see the README and
@@ -427,7 +432,8 @@ The modules are added by `prepend()`; the parameters of 3.1 are not kept:
 The roles follow the path of the module (rule of admin-bundle 4): the redirections keep `ROLE_SEO_REDIRECTION...`; the
 module of the URLs, renamed `url`, uses the roles `ROLE_SEO_URL...`, and the password lists `ROLE_SEO_PASSWORD_LIST...`.
 Run `php bin/console austral:admin:roles` to create them, then give them to the groups that had the roles of the
-module `seo/seo`. The role `ROLE_SEO_PROTECTION` is needed to change the protection of a URL in the SEO forms.
+module `seo/seo`. The role `ROLE_SEO_PROTECTION` is needed to change the protection of a URL in the SEO forms. The command
+also creates it, with the role of `austral_seo.protection.role` (`ROLE_SEO_PROTECTED_ACCESS` by default).
 
 The module "Structured data" (`seo/json-ld`, new) has the roles `ROLE_SEO_JSON_LD...`: give them to the users who set
 the structured data. Its child `seo/json-ld/customize` (the action "Customize" of the defaults) uses the same roles.

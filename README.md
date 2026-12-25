@@ -34,13 +34,19 @@ composer require austral/seo-bundle
 ```
 
 With Symfony Flex, the recipe registers the bundle and `AustralEntityTranslateBundle`, and creates the entities of the
-application and the configuration. If you do not use Symfony Flex, register the bundles in `config/bundles.php`
-(entity-translate-bundle is required by the structured data):
+application and the configuration. If you do not use Symfony Flex, register the bundle and the ones it needs in
+`config/bundles.php`:
 
 ```php
 return [
     // ...
+    Austral\ToolsBundle\AustralToolsBundle::class => ['all' => true],
+    Austral\EntityBundle\AustralEntityBundle::class => ['all' => true],
+    Austral\EntityFileBundle\AustralEntityFileBundle::class => ['all' => true],
     Austral\EntityTranslateBundle\AustralEntityTranslateBundle::class => ['all' => true],
+    Austral\HttpBundle\AustralHttpBundle::class => ['all' => true],
+    Austral\CacheBundle\AustralCacheBundle::class => ['all' => true],
+    Symfony\UX\TwigComponent\TwigComponentBundle::class => ['all' => true],
     Austral\SeoBundle\AustralSeoBundle::class => ['all' => true],
 ];
 ```
@@ -64,8 +70,12 @@ Then, without Flex:
       resource: '@AustralSeoBundle/config/routes.yaml'
   ```
 
+- without website-bundle, set `austral_seo.routes` to the routes of your pages (see [Configuration](#configuration));
 - update the database schema (`doctrine:migrations:diff`, then `doctrine:migrations:migrate`). To upgrade from 3.1,
   read [UPGRADE-4.0](UPGRADE-4.0.md#database) first.
+
+With or without Flex, delete `public/robots.txt` and `public/sitemap.xml`: the web server would send them instead of
+the ones of the bundle.
 
 ## Configuration
 
@@ -208,6 +218,9 @@ public function onTreePageParent(TreePageParentEvent $event): void
 - **One URL by domain and by language.** At creation, the last segment is the same in every context; then each URL is
   changed on its own (in the SEO form of its context): a change is not copied to the other domains or languages. A
   translated entity has a URL in the languages of its translations.
+- **Published at once.** A new URL is published as soon as its entity is saved. To create it as a draft, change the
+  status of the URLs given by `UrlParameterGenerator::prepare($object)`, and persist them with the entity before the
+  flush; `prepare()` can be called again after it. The copy of an entity is unpublished.
 - **A path changes.** The URLs under it change too, in the same context, and, with `redirection.auto`, a 301
   redirection is created in this context: `old → new`, the redirections `X → old` become `X → new`, an active
   redirection whose source is the new path is disabled, never `A → A`.
@@ -251,7 +264,12 @@ entity, or `UrlParameter` with the id of a URL; a URL that is not published has 
 
 `Austral\SeoBundle\Routing\UrlResolver` (public alias `austral.seo.url_resolver`) finds the URL of a path in a context
 (the current one by default): `resolve()` returns the `UrlParameter`, or else the active `Redirection` of this
-source, or `null`. The site (website-bundle or the application) resolves the path, then sets the URL on the request
+source, or `null`. Two things to know:
+
+- it returns the URL whatever its status: check `isPublished()`, or the drafts are open to everyone;
+- a URL, also a draft, is found before a redirection of the same path. A redirection to its own path is ignored.
+
+The site (website-bundle or the application) resolves the path, then sets the URL on the request
 with `setRequestUrlParameter()` (attribute `UrlResolver::REQUEST_ATTRIBUTE`, `_austral_seo_url_parameter`): the SEO
 of the page and the protection read it there. It must be set before `kernel.controller` (see
 [Security and deployment](#security-and-deployment)).
@@ -262,13 +280,46 @@ query, its current language set to the language of the URL. An object already he
 query (only its current language is set). It returns `null` when the class has no `#[UrlParameterObject]` or when the
 object does not exist any more.
 
+In a listener of `kernel.request`, after the router:
+
 ```php
-$url = $urlResolver->resolve($request->getPathInfo());
-if ($url instanceof UrlParameterInterface && null !== $object = $urlResolver->resolveObject($url))
+// Parameter "slug" of the route of the pages: the path of a URL never has the prefix of the route (/{_locale}/{slug})
+$resolved = $urlResolver->resolve((string) $request->attributes->get('slug', ''));
+if ($resolved instanceof RedirectionInterface)
 {
-  $urlResolver->setRequestUrlParameter($request, $url);
+  $event->setResponse($this->redirect($resolved)); // see "Redirections"
+
+  return;
 }
+$object = $resolved instanceof UrlParameterInterface && $resolved->isPublished() ? $urlResolver->resolveObject($resolved) : null;
+if (null === $object)
+{
+  throw new NotFoundHttpException();
+}
+$urlResolver->setRequestUrlParameter($request, $resolved);
 ```
+
+### Redirections
+
+With `redirection.auto`, a redirection is created when the path of a URL changes. The other ones are created in the
+module `seo/redirection`, or in PHP:
+
+```php
+$redirection = (new Redirection())
+  ->setLanguage('en')
+  ->setUrlSource('christmas')
+  ->setUrlDestination('desserts?season=winter')
+  ->setStatusCode(302)
+  ->setIsActive(true);
+```
+
+- A redirection created in PHP is inactive by default, and its language is required.
+- The status codes are 301 (default), 302 and 410 (gone, without destination).
+- The form of the module refuses a destination that is empty (but for a 410) or that is the source of the redirection.
+  The entity does not check it.
+- The source and the destination have no prefix of route. When the routes of the site have one (`/{_locale}/{slug}`),
+  send an automatic redirection to the URL of its `UrlParameter` (`$urlGenerator->path($redirection->getUrlParameter())`),
+  and write the prefix in the destination of a manual one (`en/desserts`). `UrlResolver` sends nothing itself.
 
 ### SEO of the page: `<twig:Austral:SeoHead />`
 
@@ -285,7 +336,8 @@ the Open Graph and Twitter tags of `Austral\SeoBundle\Seo\SeoMetadata` (public a
 - title of the URL (its name otherwise) with the suffix of the context (of the homepage for an empty path);
 - robots: index and follow of the context and of the URL; `noindex` for a protected URL;
 - canonical: the canonical of the URL made absolute, or the URL of the page;
-- `hreflang`: the published and public URLs of the same object in the other languages of its domain, and `x-default`;
+- `hreflang`: the published and public URLs of the same object in the other languages of its domain, and `x-default`; a
+  language with a territory is written `fr-FR`;
 - `og:locale` only when the language has the form `language_TERRITORY`.
 - `twitter:site`: the `@account` of the X (Twitter) profile of the site (see
   [Social profiles of the site](#social-profiles-of-the-site));
@@ -758,9 +810,10 @@ the new relation are offered after the first one. The order is a field of text, 
 | `austral_seo_robots` | `/robots.txt` | The rules of `austral_seo.robots` and the line `Sitemap` |
 
 The sitemap lists the URLs published, indexed, in the sitemap and not protected (also by a parent), with their last
-change (`lastmod`) and their alternates in the other languages (`xhtml:link`). The XML is kept in the pool
-`austral_cache.render` of cache-bundle when the cache is enabled, and dropped when a URL is saved. The templates are
-overridden in `templates/bundles/AustralSeoBundle/sitemap/`.
+change (`lastmod`) and their alternates in the other languages (`xhtml:link`). A context whose indexing is disabled
+(`defaults.index: false`, or the setting of its domain) has no URL in the sitemaps and is not in the sitemap index.
+The XML is kept in the pool `austral_cache.render` of cache-bundle when the cache is enabled, and dropped when a URL is
+saved. The templates are overridden in `templates/bundles/AustralSeoBundle/sitemap/`.
 
 Outside of the environment `prod` of the site (`austral_http.env.current`), `/robots.txt` is `Disallow: /` for every
 robot.
@@ -776,7 +829,7 @@ A URL is `public` or `protected` (field "access" of its SEO form). A protected U
 The URLs under a protected URL are protected by the lists of their nearest protected parent. A protected URL is
 `noindex`, out of the sitemap and of Elasticsearch, and sent with `Cache-Control: private`. In the admin, the access
 and the password lists of a URL are changed only by the users with the role `ROLE_SEO_PROTECTION` (or `ROLE_ROOT`);
-the other editors see them read only. See [docs/protection.md](docs/protection.md) for the password form, the session
+the other editors see them read only. The command `austral:admin:roles` creates both roles. See [docs/protection.md](docs/protection.md) for the password form, the session
 and the files.
 
 ### URL contexts

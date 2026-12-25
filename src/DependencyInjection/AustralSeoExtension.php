@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Austral\SeoBundle\DependencyInjection;
 
 use Austral\AdminBundle\DependencyInjection\AdminModulesPrepender;
+use Austral\AdminBundle\Security\ModuleRoles;
 use Austral\SeoBundle\Controller\ProtectionController;
 use Austral\SeoBundle\JsonLd\JsonLdProviderInterface;
 use Symfony\Component\Config\FileLocator;
@@ -32,7 +33,7 @@ use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
 class AustralSeoExtension extends Extension implements PrependExtensionInterface
 {
   /**
-   * Bridge: the modules of seo-bundle in admin-bundle, when it is enabled. The rate limiters of the form of the
+   * Bridge: the modules of seo-bundle in admin-bundle, when it is enabled, with their roles. The rate limiters of the form of the
    * protected URLs (by IP and by URL).
    *
    * @param ContainerBuilder $container
@@ -43,6 +44,7 @@ class AustralSeoExtension extends Extension implements PrependExtensionInterface
   {
     if (class_exists(AdminModulesPrepender::class))
     {
+      $this->prependProtectionRole($container);
       AdminModulesPrepender::prepend($container, __DIR__.'/../Bridge/Admin/austral_admin.yaml');
     }
     // The application changes them in framework.rate_limiter.austral_seo_unlock and austral_seo_unlock_url
@@ -60,6 +62,33 @@ class AustralSeoExtension extends Extension implements PrependExtensionInterface
           'interval' => '1 minute',
         ],
       ]]);
+    }
+  }
+
+  /**
+   * prependProtectionRole
+   * The role that opens the protected URLs (austral_seo.protection.role), declared by the module "seo" of the admin. A
+   * value that is not a role to give (IS_AUTHENTICATED_FULLY, ROLE_ADMIN_ACCESS...) is not declared.
+   *
+   * @param ContainerBuilder $container
+   *
+   * @return void
+   */
+  protected function prependProtectionRole(ContainerBuilder $container): void
+  {
+    if (!$container->hasExtension('austral_admin'))
+    {
+      return;
+    }
+    $role = Configuration::PROTECTION_ROLE;
+    foreach ($container->getExtensionConfig($this->getAlias()) as $config)
+    {
+      $role = $config['protection']['role'] ?? $role;
+    }
+    $role = $container->getParameterBag()->resolveValue($role);
+    if (\is_string($role) && ModuleRoles::isDeclarable($role))
+    {
+      $container->prependExtensionConfig('austral_admin', ['modules' => ['seo' => ['roles' => [$role => 'protected-access']]]]);
     }
   }
 

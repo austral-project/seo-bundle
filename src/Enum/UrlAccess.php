@@ -16,8 +16,9 @@ namespace Austral\SeoBundle\Enum;
 /**
  * Austral Url Access.
  *
- * Access of a URL: public, or protected (the users with the role of the protection, the logged users without
- * password list, the visitors who gave a password of one of its lists). The sub-pages inherit the protection.
+ * Access of a URL: public, or protected (the users with the role of the protection, and the visitors who gave a
+ * password of one of its lists; without password list, the users with the role only). The sub-pages inherit the
+ * protection.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */

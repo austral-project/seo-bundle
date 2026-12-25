@@ -96,6 +96,8 @@ abstract class AdminWebTestCase extends WebTestCase
 
   protected function login(string $username): void
   {
+    // The user of a previous request keeps the roles of its session: read again
+    $this->doctrine()->clear();
     $user = $this->doctrine()->getRepository(User::class)->findOneBy(['username' => $username]);
     self::assertInstanceOf(User::class, $user);
     $this->client->loginUser($user, 'austral_admin');

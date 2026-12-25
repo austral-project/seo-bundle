@@ -29,7 +29,8 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  * The sitemaps of the host of the request: the contexts served by this host, their URLs published, indexed, in the
  * sitemap and not protected (effective access of the index), with their last change (lastmod) and their
  * alternatives in the other languages (hreflang). A sitemap index lists the sitemaps when the host serves several
- * contexts or more than MAX_URLS URLs.
+ * contexts or more than MAX_URLS URLs. A context that is not indexed (UrlContextSettings::$isIndex) has no URL in the
+ * sitemaps, and its sitemaps are not in the sitemap index.
  *
  * @template T of object
  *
@@ -106,6 +107,17 @@ class SitemapBuilder
   }
 
   /**
+   * getIndexedContexts
+   * The contexts whose pages can be indexed (UrlContextSettings::$isIndex), whatever their host.
+   *
+   * @return list<UrlContext>
+   */
+  public function getIndexedContexts(): array
+  {
+    return array_values(array_filter($this->urlContextProvider->getContexts(), $this->isIndexed(...)));
+  }
+
+  /**
    * countPages
    * The number of sitemaps of a context.
    *
@@ -135,7 +147,7 @@ class SitemapBuilder
 
   /**
    * getSitemaps
-   * The absolute URLs of the sitemaps of the contexts (sitemap index).
+   * The absolute URLs of the sitemaps of the contexts (sitemap index), without the contexts that are not indexed.
    *
    * @param list<UrlContext> $contexts
    *
@@ -144,7 +156,7 @@ class SitemapBuilder
   public function getSitemaps(array $contexts): array
   {
     $sitemaps = [];
-    foreach ($contexts as $context)
+    foreach (array_filter($contexts, $this->isIndexed(...)) as $context)
     {
       $pages = $this->countPages($context);
       for ($page = 1; $page <= $pages; ++$page)
@@ -158,7 +170,7 @@ class SitemapBuilder
 
   /**
    * getUrls
-   * The URLs of a page of the sitemap of a context.
+   * The URLs of a page of the sitemap of a context, none when the context is not indexed.
    *
    * @param UrlContext $context
    * @param int        $page    From 1
@@ -167,6 +179,10 @@ class SitemapBuilder
    */
   public function getUrls(UrlContext $context, int $page = 1): array
   {
+    if (!$this->isIndexed($context))
+    {
+      return [];
+    }
     $urls = [];
     $rows = $this->urlParameterEntityManager->getRepository()?->selectSitemapRows($context, ($page - 1) * self::MAX_URLS, self::MAX_URLS) ?? [];
     foreach ($rows as $row)
@@ -188,7 +204,7 @@ class SitemapBuilder
 
   /**
    * alternates
-   * The URL and its alternatives published and public in the other languages, nothing without alternative.
+   * The URL and its alternatives published and public in the other languages indexed, nothing without alternative.
    *
    * @param IndexedUrl $indexedUrl
    *
@@ -196,7 +212,7 @@ class SitemapBuilder
    */
   private function alternates(IndexedUrl $indexedUrl): array
   {
-    $alternates = array_filter($this->urlIndex->getAlternates($indexedUrl), static fn (IndexedUrl $url): bool => $url->isPublished() && !$url->isProtected());
+    $alternates = array_filter($this->urlIndex->getAlternates($indexedUrl), fn (IndexedUrl $url): bool => $url->isPublished() && !$url->isProtected() && $this->isIndexed($url->context));
     if ([] === $alternates)
     {
       return [];
@@ -207,10 +223,23 @@ class SitemapBuilder
       $href = $this->urlGenerator->generate($url, [], null, UrlGeneratorInterface::ABSOLUTE_URL);
       if (null !== $href)
       {
-        $links[] = ['hreflang' => $url->getLanguage(), 'href' => $href];
+        $links[] = ['hreflang' => str_replace('_', '-', $url->getLanguage()), 'href' => $href];
       }
     }
 
     return $links;
+  }
+
+  /**
+   * isIndexed
+   * Whether the pages of a context can be indexed.
+   *
+   * @param UrlContext $context
+   *
+   * @return bool
+   */
+  private function isIndexed(UrlContext $context): bool
+  {
+    return $this->urlContextProvider->getSettings($context)->isIndex;
   }
 }

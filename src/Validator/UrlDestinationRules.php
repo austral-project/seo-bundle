@@ -22,7 +22,8 @@ namespace Austral\SeoBundle\Validator;
  *   fragment ("#...") of the same characters and "?" (e.g. "/search?q=shoes"), never "//" at its start; no space,
  *   control character nor "\";
  * - an absolute URL: http or https only, no space, control character nor "\", no "@" in its authority, a host of
- *   letters, digits, dots and dashes.
+ *   letters, digits, dots and dashes;
+ * - never the path of its own source (isSamePath()).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -69,6 +70,24 @@ final class UrlDestinationRules
   public static function isInternalPath(string $value): bool
   {
     return !self::hasScheme($value) && !str_starts_with($value, '//') && 1 === preg_match(self::INTERNAL_PATTERN, $value);
+  }
+
+  /**
+   * isSamePath
+   * Whether the destination of a redirection is the path of its own source (an endless redirection): the slashes around
+   * the paths, the encoding, the query and the fragment of the destination do not count, only its path is searched when
+   * the browser follows it.
+   *
+   * @param string $urlSource      Decoded path
+   * @param string $urlDestination
+   *
+   * @return bool false for an absolute URL
+   */
+  public static function isSamePath(string $urlSource, string $urlDestination): bool
+  {
+    $path = substr($urlDestination, 0, strcspn($urlDestination, '?#'));
+
+    return self::isInternalPath($urlDestination) && trim($urlSource, '/') === rawurldecode(trim($path, '/'));
   }
 
   /**

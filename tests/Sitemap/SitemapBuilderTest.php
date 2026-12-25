@@ -15,6 +15,7 @@ namespace Austral\SeoBundle\Tests\Sitemap;
 
 use Austral\Contracts\Enum\PublicationStatus;
 use Austral\SeoBundle\Context\UrlContext;
+use Austral\SeoBundle\Context\UrlContextSettings;
 use Austral\SeoBundle\Routing\UrlGenerator;
 use Austral\SeoBundle\Sitemap\SitemapBuilder;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
@@ -71,6 +72,36 @@ final class SitemapBuilderTest extends TestCase
       ['hreflang' => 'en', 'href' => 'https://www.site.test/about'],
       ['hreflang' => 'fr', 'href' => 'https://www.site.test/a-propos'],
     ], $urls[0]['alternates']);
+  }
+
+  public function testTheAlternatesOfLanguagesWithATerritory(): void
+  {
+    $kit = new SeoKit(['languages' => ['fr_FR', 'en_GB']]);
+    $kit->page('About');
+    $kit->save();
+
+    $urls = $this->builder($kit)->getUrls($kit->context('fr_FR'));
+
+    self::assertSame(['fr-FR', 'en-GB'], array_column($urls[0]['alternates'], 'hreflang'));
+  }
+
+  /**
+   * A context that is not indexed has no URL in the sitemaps, as page or as alternate, and is not in the sitemap index.
+   */
+  public function testAContextNotIndexedIsOutOfTheSitemaps(): void
+  {
+    $contexts = [new UrlContext('a', 'fr'), new UrlContext('a', 'en')];
+    $provider = new MultiDomainUrlContextProvider($contexts, ['a' => 'www.site.test']);
+    $provider->settings['domain-a_en'] = new UrlContextSettings(false);
+    $kit = new SeoKit([], $provider);
+    $kit->page('About');
+    $kit->save();
+    $builder = $this->builder($kit);
+
+    self::assertSame([], $builder->getUrls($contexts[1]));
+    self::assertSame([], $builder->getUrls($contexts[0])[0]['alternates']);
+    self::assertSame(['https://www.site.test/sitemap-domain-a_fr-1.xml'], $builder->getSitemaps($builder->getContexts()));
+    self::assertSame([$contexts[0]], $builder->getIndexedContexts());
   }
 
   /**

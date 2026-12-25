@@ -14,12 +14,14 @@ declare(strict_types=1);
 namespace Austral\SeoBundle\Tests\Controller;
 
 use Austral\Contracts\Enum\PublicationStatus;
+use Austral\SeoBundle\Context\UrlContext;
 use Austral\SeoBundle\Controller\ProtectionController;
 use Austral\SeoBundle\Index\IndexedUrl;
 use Austral\SeoBundle\Listener\ProtectionListener;
 use Austral\SeoBundle\Protection\ProtectionChecker;
 use Austral\SeoBundle\Routing\UrlGenerator;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
+use Austral\SeoBundle\Tests\Fixtures\MultiDomainUrlContextProvider;
 use Austral\SeoBundle\Tests\Fixtures\SeoKit;
 use Austral\SeoBundle\Tests\Fixtures\TestRouter;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -152,7 +154,7 @@ final class ProtectionControllerTest extends TestCase
   {
     [$kit, $page] = $this->protectedPage();
     $this->session($kit);
-    $controller = new ProtectionController($kit->index, $this->checker($kit), $this->urlGenerator($kit), $this->limiter(), $this->limiter());
+    $controller = new ProtectionController($kit->index, $this->checker($kit), $this->urlGenerator($kit), $kit->contextProvider, $this->limiter(), $this->limiter());
 
     try
     {
@@ -346,25 +348,73 @@ final class ProtectionControllerTest extends TestCase
   }
 
   /**
-   * The URL is searched in the current context only: the URL of another language is unknown.
+   * The route of the form has no language: the request is in the first language, the password opens the page of the
+   * other one, and the visitor goes back to it.
    */
-  public function testAUrlOfAnotherContextIsUnknown(): void
+  public function testThePasswordOpensThePageOfAnotherLanguage(): void
   {
-    $kit = new SeoKit(['languages' => ['fr', 'en']]);
+    $kit = new SeoKit(['languages' => ['fr', 'en'], 'routes' => ['page' => 'test_localized_page', 'homepage' => 'test_localized_homepage']]);
     $page = $kit->page('Private');
     $kit->save();
-    $list = $kit->passwordList('Customers', ['secret']);
-    $kit->protect($page, [$list], $kit->context('en'));
-    $this->session($kit);
-    // The visitor is on the French site
+    $kit->protect($page, [$kit->passwordList('Customers', ['secret'])], $kit->context('en'));
+    $session = $this->session($kit);
     $kit->httpRequest->setLanguage('fr');
-    $request = $this->post($kit, $page, 'secret');
-    $english = $kit->index->find(Page::class, $page->getId(), $kit->context('en'));
-    self::assertNotNull($english);
+    $english = $this->indexedIn($kit, $page, $kit->context('en'));
+    $request = $this->post($kit, $page, 'wrong');
     $request->request->set('url_parameter', $english->id);
+    $controller = $this->controller($kit);
 
-    $this->expectException(NotFoundHttpException::class);
-    $this->controller($kit)->unlock($request);
+    $response = $controller->unlock($request);
+    self::assertInstanceOf(RedirectResponse::class, $response);
+    self::assertSame('/en/private', $response->getTargetUrl());
+    self::assertSame(['protection.errors.password'], $session->getFlashBag()->get(ProtectionListener::FLASH_ERROR));
+    self::assertFalse($this->checker($kit)->isGranted($english));
+
+    $request->request->set('password', 'secret');
+    $response = $controller->unlock($request);
+    self::assertInstanceOf(RedirectResponse::class, $response);
+    self::assertSame('/en/private', $response->getTargetUrl());
+    self::assertTrue($this->checker($kit)->isGranted($english));
+  }
+
+  /**
+   * @return iterable<string, array{UrlContext, array<string, string>, bool}>
+   */
+  public static function contextsOfTheUrl(): iterable
+  {
+    yield 'other language, host of the request' => [new UrlContext('a', 'en'), ['a' => 'localhost', 'b' => 'other.test'], true];
+    yield 'other language, host not known' => [new UrlContext('a', 'en'), [], true];
+    yield 'other host' => [new UrlContext('b', 'fr'), ['a' => 'localhost', 'b' => 'other.test'], false];
+    yield 'other domain, host not known' => [new UrlContext('b', 'fr'), ['a' => 'localhost'], false];
+    yield 'other language on another host' => [new UrlContext('a', 'en'), ['a' => 'other.test'], false];
+  }
+
+  /**
+   * The URL is searched in the contexts of the host of the request only: the URL of another host is unknown.
+   *
+   * @param array<string, string> $hosts
+   */
+  #[DataProvider('contextsOfTheUrl')]
+  public function testAUrlOfAnotherHostIsUnknown(UrlContext $context, array $hosts, bool $isFound): void
+  {
+    $kit = new SeoKit([], new MultiDomainUrlContextProvider([new UrlContext('a', 'fr'), new UrlContext('a', 'en'), new UrlContext('b', 'fr')], $hosts));
+    $page = $kit->page('Private');
+    $kit->save();
+    $kit->protect($page, [$kit->passwordList('Customers', ['secret'])], $context);
+    $this->session($kit);
+    $url = $this->indexedIn($kit, $page, $context);
+    $request = $this->post($kit, $page, 'secret');
+    $request->request->set('url_parameter', $url->id);
+
+    if (!$isFound)
+    {
+      $this->expectException(NotFoundHttpException::class);
+    }
+    $response = $this->controller($kit)->unlock($request);
+
+    self::assertInstanceOf(RedirectResponse::class, $response);
+    self::assertSame('/private', $response->getTargetUrl());
+    self::assertTrue($this->checker($kit)->isGranted($url));
   }
 
   /**
@@ -384,7 +434,15 @@ final class ProtectionControllerTest extends TestCase
 
   private function indexed(SeoKit $kit, Page $page): IndexedUrl
   {
-    $indexedUrl = $kit->index->find(Page::class, $page->getId());
+    return $this->indexedIn($kit, $page);
+  }
+
+  /**
+   * The URL of a page in a context, the current one by default.
+   */
+  private function indexedIn(SeoKit $kit, Page $page, ?UrlContext $context = null): IndexedUrl
+  {
+    $indexedUrl = $kit->index->find(Page::class, $page->getId(), $context);
     self::assertInstanceOf(IndexedUrl::class, $indexedUrl);
 
     return $indexedUrl;
@@ -455,6 +513,6 @@ final class ProtectionControllerTest extends TestCase
    */
   private function controller(SeoKit $kit, ?RateLimiterFactory $rateLimiter = null, ?RateLimiterFactory $urlRateLimiter = null): ProtectionController
   {
-    return new ProtectionController($kit->index, $this->checker($kit), $this->urlGenerator($kit), $rateLimiter ?? $this->limiter(), $urlRateLimiter ?? $this->limiter(), $this->csrfTokenManager($kit));
+    return new ProtectionController($kit->index, $this->checker($kit), $this->urlGenerator($kit), $kit->contextProvider, $rateLimiter ?? $this->limiter(), $urlRateLimiter ?? $this->limiter(), $this->csrfTokenManager($kit));
   }
 }

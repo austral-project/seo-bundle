@@ -30,15 +30,19 @@ use Austral\ListBundle\Column\ValueColumn;
 use Austral\SeoBundle\Context\UrlContextProviderInterface;
 use Austral\SeoBundle\Entity\Interfaces\RedirectionInterface;
 use Austral\SeoBundle\Validator\AllowedDomain;
+use Austral\SeoBundle\Validator\UrlDestinationRules;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
  * Austral Redirection Admin.
  *
  * Module seo/redirection: the redirections of a context (domain + language) to a path of the same context or to an
- * absolute URL of an allowed domain (AllowedDomain). The automatic redirections are created by the generation of the
- * URLs; a root user sees whether a redirection is automatic.
+ * absolute URL of an allowed domain (AllowedDomain), never to its own source; only a redirection 410 has no destination.
+ * The automatic redirections are created by the generation of the URLs; a root user sees whether a redirection is
+ * automatic.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -118,7 +122,17 @@ class RedirectionAdmin extends Admin
 
     $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
       ->add(TextField::create('urlSource', ['required' => true, 'constraints' => [new NotBlank()]]))
-      ->add(TextField::create('urlDestination', ['constraints' => [new AllowedDomain()]]))
+      ->add(TextField::create('urlDestination', [
+        'constraints' => [
+          new AllowedDomain(),
+          new Callback(fn (mixed $urlDestination, ExecutionContextInterface $context) => $this->validateDestination($urlDestination, $context, $event)),
+        ],
+        // The homepage is saved as an empty path: shown "/", not as a destination missing
+        'getter' => static fn (RedirectionInterface $redirection): ?string => '' === $redirection->getUrlDestination() ? '/' : $redirection->getUrlDestination(),
+        'setter' => static function (RedirectionInterface $redirection, mixed $urlDestination): void {
+          $redirection->setUrlDestination(\is_string($urlDestination) ? $urlDestination : null);
+        },
+      ]))
       ->add(SelectField::create('statusCode', array_combine(
         array_map(strval(...), RedirectionInterface::STATUS_CODES),
         RedirectionInterface::STATUS_CODES,
@@ -133,6 +147,34 @@ class RedirectionAdmin extends Admin
     $mapper->addFieldset('admin', 'fieldset.admin')
       ->setVisible($isRoot)
       ->add(SwitchField::create('isAutoGenerate', ['visible' => $isRoot]));
+  }
+
+  /**
+   * validateDestination
+   * A destination is required, another path than the source of the redirection, but for a redirection 410 (never
+   * followed). The source and the status code are already set on the redirection by the form.
+   *
+   * @param mixed                     $urlDestination Value of the field
+   * @param ExecutionContextInterface $context
+   * @param FormAdminEvent            $event
+   *
+   * @return void
+   */
+  private function validateDestination(mixed $urlDestination, ExecutionContextInterface $context, FormAdminEvent $event): void
+  {
+    $redirection = $event->getObject();
+    if (!$redirection instanceof RedirectionInterface || RedirectionInterface::STATUS_CODE_GONE === $redirection->getStatusCode())
+    {
+      return;
+    }
+    if (!\is_string($urlDestination) || '' === $urlDestination)
+    {
+      $context->buildViolation('austral_seo.redirection.destination_required')->addViolation();
+    }
+    elseif (UrlDestinationRules::isSamePath((string) $redirection->getUrlSource(), $urlDestination))
+    {
+      $context->buildViolation('austral_seo.redirection.same_path')->addViolation();
+    }
   }
 
   /**

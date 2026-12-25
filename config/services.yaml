@@ -503,12 +503,13 @@ services:
   Austral\SeoBundle\Controller\ProtectionController:
     public: true
     arguments:
-      $urlIndex:          '@Austral\SeoBundle\Index\UrlIndex'
-      $protectionChecker: '@Austral\SeoBundle\Protection\ProtectionChecker'
-      $urlGenerator:      '@Austral\SeoBundle\Routing\UrlGenerator'
-      $rateLimiter:       '@limiter.austral_seo_unlock'
-      $urlRateLimiter:    '@limiter.austral_seo_unlock_url'
-      $csrfTokenManager:  '@?security.csrf.token_manager'
+      $urlIndex:           '@Austral\SeoBundle\Index\UrlIndex'
+      $protectionChecker:  '@Austral\SeoBundle\Protection\ProtectionChecker'
+      $urlGenerator:       '@Austral\SeoBundle\Routing\UrlGenerator'
+      $urlContextProvider: '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $rateLimiter:        '@limiter.austral_seo_unlock'
+      $urlRateLimiter:     '@limiter.austral_seo_unlock_url'
+      $csrfTokenManager:   '@?security.csrf.token_manager'
     tags:
       - { name: controller.service_arguments }
 

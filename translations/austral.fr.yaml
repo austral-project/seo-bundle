@@ -25,7 +25,7 @@ pages:
       plural:                                   Personnaliser les données structurées
 
 actions:
-  goTo:                                         Allez sur la page
+  goTo:                                         Aller sur la page
 
 button:
   new:
@@ -55,7 +55,7 @@ fields:
   status:
     entitled:                                   Statut
   statusGlobal:
-    entitled:                                   Status global
+    entitled:                                   Statut global
   urlStatus:
     entitled:                                   Statut de l'url
   urlAccess:
@@ -78,7 +78,7 @@ fields:
     information:                                Permet d’indiquer si les moteurs de recherche peuvent suivre les liens présents dans la page
   inSitemap:
     entitled:                                   Sitemap
-    information:                                Permet d’indiquer si une page peut être indexée par les moteurs de recherche.
+    information:                                Indique si la page est dans le sitemap.
   socialTitle:
     entitled:                                   Titre du partage
   socialDescription:
@@ -87,7 +87,7 @@ fields:
     entitled:                                   Image du partage
   access:
     entitled:                                   Accès
-    information:                                Une page protégée et ses sous-pages ne s'ouvrent qu'avec un mot de passe d'une des listes choisies, ou aux utilisateurs connectés sans liste.
+    information:                                Une page protégée et ses sous-pages ne s'ouvrent qu'avec un mot de passe d'une des listes choisies. Sans liste, elles s'ouvrent aux utilisateurs qui ont le rôle ROLE_SEO_PROTECTED_ACCESS (par défaut).
   passwordLists:
     entitled:                                   Listes de mots de passe
     information:                                Un mot de passe d'une de ces listes ouvre la page.
@@ -102,7 +102,7 @@ fields:
   isActive:
     entitled:                                   Activée
   isAutoGenerate:
-    entitled:                                   Est auto generé ?
+    entitled:                                   Générée automatiquement ?
   internalLink:
     entitled:                                   Lien interne
     generic:                                    Générique
@@ -211,6 +211,10 @@ seoOptimization:
     titles:                                     Titres & descriptions
     urls:                                       Urls
     google:                                     Résultats Google
+
+roles:
+  protection:                                   Changer la protection des pages
+  protected-access:                             Ouvrir les pages protégées du site
 
 protection:
   title:                                        Page protégée

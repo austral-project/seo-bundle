@@ -18,6 +18,10 @@ austral_admin:
       translate:                  male_c
       navigation:
         position:                 520
+      # The role to change the protection of a URL is not the one of an action. AustralSeoExtension adds the role that
+      # opens the protected URLs (austral_seo.protection.role).
+      roles:
+        ROLE_SEO_PROTECTION:      protection
       children:
         url:
           name:                   Url

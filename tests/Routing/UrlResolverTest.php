@@ -106,6 +106,33 @@ final class UrlResolverTest extends TestCase
     self::assertNull($this->resolver($kit)->resolve('old'));
   }
 
+  /**
+   * @return iterable<string, array{string, int, bool}>
+   */
+  public static function destinationsOfASource(): iterable
+  {
+    yield 'itself' => ['old/page', 301, false];
+    yield 'itself with a query' => ['old/page?from=mail', 302, false];
+    yield 'itself, gone' => ['old/page', 410, true];
+    yield 'another path' => ['old/page-2', 301, true];
+    yield 'homepage' => ['/', 301, true];
+  }
+
+  /**
+   * A redirection to its own path, saved before the form refused it, is ignored: it would never end.
+   */
+  #[DataProvider('destinationsOfASource')]
+  public function testARedirectionToItselfIsIgnored(string $urlDestination, int $statusCode, bool $isResolved): void
+  {
+    $kit = new SeoKit();
+    $redirection = new Redirection();
+    $redirection->setUrlSource('old/page')->setUrlDestination($urlDestination)->setStatusCode($statusCode)->setLanguage(SeoKit::DEFAULT_LANGUAGE)->setIsActive(true);
+    $kit->doctrine->persist($redirection);
+    $kit->save();
+
+    self::assertSame($isResolved, null !== $this->resolver($kit)->resolve('/old/page/'));
+  }
+
   public function testAnUnknownPath(): void
   {
     self::assertNull($this->resolver(new SeoKit())->resolve('unknown'));

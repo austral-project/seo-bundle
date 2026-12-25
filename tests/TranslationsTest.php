@@ -52,7 +52,15 @@ final class TranslationsTest extends TestCase
     {
       yield "validators: {$key}" => ['validators', "austral_seo.allowed_domain.{$key}"];
     }
+    foreach (['destination_required', 'same_path'] as $key)
+    {
+      yield "validators: redirection.{$key}" => ['validators', "austral_seo.redirection.{$key}"];
+    }
     yield 'validators: parent_not_allowed' => ['validators', 'austral_seo.tree_page.parent_not_allowed'];
+    foreach (['protection', 'protected-access'] as $key)
+    {
+      yield "austral: roles.{$key}" => ['austral', "roles.{$key}"];
+    }
     foreach (['title', 'description', 'fields.password', 'actions.unlock', 'errors.password', 'errors.tooManyAttempts'] as $key)
     {
       yield "austral: protection.{$key}" => ['austral', "protection.{$key}"];
