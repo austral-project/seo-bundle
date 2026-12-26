@@ -170,7 +170,15 @@ services:
       $jsonLdObjectLink:      '@Austral\SeoBundle\Bridge\Admin\JsonLdObjectLink'
     tags:
       - { name: kernel.event_listener, event: austral.admin.form.configure, method: formConfigure }
+      - { name: kernel.event_listener, event: austral.admin.form.quick_configure, method: formQuickConfigure }
       - { name: kernel.event_listener, event: austral.admin.form.save_before, method: formSaveBefore }
+
+  # The object of the page displayed on the website, for its quick edit
+  Austral\SeoBundle\Bridge\Admin\QuickEdit\UrlQuickEditObjectProvider:
+    arguments:
+      $urlResolver: '@Austral\SeoBundle\Routing\UrlResolver'
+    tags:
+      - { name: austral.admin.quick_edit_object }
 
   # The structured data by default in the list of the module "Structured data" (a single list)
   Austral\SeoBundle\Bridge\Admin\Listener\JsonLdListListener:

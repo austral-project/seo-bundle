@@ -12,6 +12,9 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Added
 
+- Quick edit from the website (component `<twig:Austral:QuickEdit/>` of admin-bundle): `Bridge\Admin\QuickEdit\UrlQuickEditObjectProvider`
+  gives the object of the URL displayed, and `FormListener::formQuickConfigure()` adds the SEO of this URL to its form
+  (`UrlParameterFields::configureQuick()`): status, title, description, index, follow and protection.
 - `Validator\UrlDestinationRules::isSamePath()`: whether the destination of a redirection is its own source.
 - `symfony/polyfill-intl-messageformatter` is required: the ICU translations of the bundle failed (error 500 of the
   dashboard) without the `intl` extension of PHP.

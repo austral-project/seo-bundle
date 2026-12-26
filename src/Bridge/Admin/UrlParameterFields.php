@@ -135,44 +135,36 @@ class UrlParameterFields
         ->end()
       ->end();
 
-    // Without the role of the protection, the protection is shown read only
-    $readOnly = !$this->canChangeProtection();
-    $fieldset->addGroup('protection', 'groups.protection')
+    $this->addProtection($fieldset);
+  }
+
+  /**
+   * configureQuick
+   * Adds the main fields of the URL to the mapper of the quick edit opened from the website (Listener\FormListener): the
+   * status, the title and the description, index and follow, and the protection.
+   *
+   * @param FormMapper $mapper
+   *
+   * @return void
+   */
+  public function configureQuick(FormMapper $mapper): void
+  {
+    $fieldset = $mapper->addFieldset('seoParameters', 'fieldset.urlParametersConfiguration');
+    $fieldset->addGroup('seo', 'groups.seo')
       ->setDirection(Group::DIRECTION_COLUMN)
-      ->add(SwitcherField::create(
-        'access',
-        [
-          'choices.access.'.UrlAccess::Public->value => ['value' => UrlAccess::Public, 'colors' => [
-            'backgroundHighlight' => 'var(--others-info-succes-lg)',
-            'colorChecked' => 'var(--others-info-succes-sg)',
-            'colorHover' => 'var(--others-info-succes-sg)',
-          ]],
-          'choices.access.'.UrlAccess::Protected->value => ['value' => UrlAccess::Protected, 'colors' => [
-            'backgroundHighlight' => 'var(--others-info-warning-lg)',
-            'colorChecked' => 'var(--others-info-warning-sg)',
-            'colorHover' => 'var(--others-info-warning-sg)',
-          ]],
-        ],
-        [
-          'helper' => 'fields.access.information',
-          'form_options' => ['disabled' => $readOnly],
-          'attr' => [
-            'data-view-by-choices-parent' => '.form-container',
-            'data-view-by-choices-children' => '.view-element-by-choices-protection',
-            'data-view-by-choices' => (string) json_encode([true => 'protection-enabled']),
-          ],
-        ]
-      ))
-      ->add(EntityField::create('passwordLists', $this->passwordListClass, [
-        'row_attr' => [
-          'class' => 'view-element-by-choices-protection protection-enabled',
-        ],
-        'helper' => 'fields.passwordLists.information',
-        'multiple' => true,
-        'choice_label' => 'name',
-        'query_builder' => static fn (EntityRepository $repository): QueryBuilder => $repository->createQueryBuilder('root')->orderBy('root.name', 'ASC'),
-        'form_options' => ['by_reference' => false, 'disabled' => $readOnly],
-      ]));
+      ->add($this->statusField('status', ['required' => true]))
+      ->add(TemplateField::create('googleVisualisation', self::TEMPLATE_GOOGLE_PREVIEW))
+      ->add($this->seoTitleField())
+      ->add($this->seoDescriptionField());
+
+    $fieldset->addGroup('robots', 'groups.robots')
+      ->setDirection(Group::DIRECTION_COLUMN)
+      ->addGroup('robotsSwitches', false)
+        ->setStyle(Group::STYLE_CARD)
+        ->add(SwitchField::create('isIndex', ['helper' => 'fields.isIndex.information']))
+        ->add(SwitchField::create('isFollow', ['helper' => 'fields.isFollow.information']));
+
+    $this->addProtection($fieldset);
   }
 
   /**
@@ -296,5 +288,55 @@ class UrlParameterFields
   public function counter(int $max): array
   {
     return ['template' => self::TEMPLATE_COUNTER, 'parameters' => ['max' => $max]];
+  }
+
+  /**
+   * addProtection
+   * Adds the group of the protection (access, password lists) to the fieldset of the URL.
+   *
+   * @param Fieldset $fieldset
+   *
+   * @return void
+   */
+  private function addProtection(Fieldset $fieldset): void
+  {
+    // Without the role of the protection, the protection is shown read only
+    $readOnly = !$this->canChangeProtection();
+    $fieldset->addGroup('protection', 'groups.protection')
+      ->setDirection(Group::DIRECTION_COLUMN)
+      ->add(SwitcherField::create(
+        'access',
+        [
+          'choices.access.'.UrlAccess::Public->value => ['value' => UrlAccess::Public, 'colors' => [
+            'backgroundHighlight' => 'var(--others-info-succes-lg)',
+            'colorChecked' => 'var(--others-info-succes-sg)',
+            'colorHover' => 'var(--others-info-succes-sg)',
+          ]],
+          'choices.access.'.UrlAccess::Protected->value => ['value' => UrlAccess::Protected, 'colors' => [
+            'backgroundHighlight' => 'var(--others-info-warning-lg)',
+            'colorChecked' => 'var(--others-info-warning-sg)',
+            'colorHover' => 'var(--others-info-warning-sg)',
+          ]],
+        ],
+        [
+          'helper' => 'fields.access.information',
+          'form_options' => ['disabled' => $readOnly],
+          'attr' => [
+            'data-view-by-choices-parent' => '.form-container',
+            'data-view-by-choices-children' => '.view-element-by-choices-protection',
+            'data-view-by-choices' => (string) json_encode([true => 'protection-enabled']),
+          ],
+        ]
+      ))
+      ->add(EntityField::create('passwordLists', $this->passwordListClass, [
+        'row_attr' => [
+          'class' => 'view-element-by-choices-protection protection-enabled',
+        ],
+        'helper' => 'fields.passwordLists.information',
+        'multiple' => true,
+        'choice_label' => 'name',
+        'query_builder' => static fn (EntityRepository $repository): QueryBuilder => $repository->createQueryBuilder('root')->orderBy('root.name', 'ASC'),
+        'form_options' => ['by_reference' => false, 'disabled' => $readOnly],
+      ]));
   }
 }

@@ -45,6 +45,7 @@ use Austral\SeoBundle\Bridge\Admin\Listener\FormListener;
 use Austral\SeoBundle\Bridge\Admin\Listener\JsonLdListListener;
 use Austral\SeoBundle\Bridge\Admin\Listener\ListListener;
 use Austral\SeoBundle\Bridge\Admin\PasswordListAdmin;
+use Austral\SeoBundle\Bridge\Admin\QuickEdit\UrlQuickEditObjectProvider;
 use Austral\SeoBundle\Bridge\Admin\RedirectionAdmin;
 use Austral\SeoBundle\Bridge\Admin\SeoOptimizationAdmin;
 use Austral\SeoBundle\Bridge\Admin\SeoOptimizationForm;
@@ -289,8 +290,10 @@ final class ContainerTest extends TestCase
     }
     self::assertSame([
       ['event' => 'austral.admin.form.configure', 'method' => 'formConfigure'],
+      ['event' => 'austral.admin.form.quick_configure', 'method' => 'formQuickConfigure'],
       ['event' => 'austral.admin.form.save_before', 'method' => 'formSaveBefore'],
     ], $container->getDefinition(FormListener::class)->getTag('kernel.event_listener'));
+    self::assertSame([[]], $container->getDefinition(UrlQuickEditObjectProvider::class)->getTag('austral.admin.quick_edit_object'));
     self::assertSame([
       ['event' => 'austral.admin.list.configure', 'method' => 'listConfigure'],
       ['event' => 'austral.admin.filter.configure', 'method' => 'filterConfigure'],
@@ -983,7 +986,7 @@ final class ContainerTest extends TestCase
     ];
     if (\in_array(self::ADMIN_BUNDLE, $bundles, true))
     {
-      array_push($services, UrlParameterFields::class, JsonLdMappingFields::class, JsonLdMappingInspector::class, JsonLdModuleLocator::class, JsonLdObjectLink::class, UrlModuleLocator::class, SeoOptimizationForm::class, GooglePreviewExtension::class, UrlTree::class, UrlParameterAdmin::class, SeoOptimizationAdmin::class, RedirectionAdmin::class, PasswordListAdmin::class, JsonLdMappingAdmin::class, JsonLdDefaults::class, JsonLdCustomizeAdmin::class, FormListener::class, JsonLdListListener::class, ListListener::class, DashboardListener::class);
+      array_push($services, UrlParameterFields::class, UrlQuickEditObjectProvider::class, JsonLdMappingFields::class, JsonLdMappingInspector::class, JsonLdModuleLocator::class, JsonLdObjectLink::class, UrlModuleLocator::class, SeoOptimizationForm::class, GooglePreviewExtension::class, UrlTree::class, UrlParameterAdmin::class, SeoOptimizationAdmin::class, RedirectionAdmin::class, PasswordListAdmin::class, JsonLdMappingAdmin::class, JsonLdDefaults::class, JsonLdCustomizeAdmin::class, FormListener::class, JsonLdListListener::class, ListListener::class, DashboardListener::class);
     }
     if (\in_array(self::ELASTIC_SEARCH_BUNDLE, $bundles, true))
     {

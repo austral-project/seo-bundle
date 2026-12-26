@@ -22,6 +22,7 @@ use Austral\FormBundle\Field\TemplateField;
 use Austral\FormBundle\Layout\Fieldset;
 use Austral\FormBundle\Mapper\FormMapper;
 use Austral\SeoBundle\Bridge\Admin\JsonLdObjectLink;
+use Austral\SeoBundle\Bridge\Admin\QuickEdit\UrlQuickEditObjectProvider;
 use Austral\SeoBundle\Bridge\Admin\UrlParameterFields;
 use Austral\SeoBundle\Context\UrlContextProviderInterface;
 use Austral\SeoBundle\Entity\Interfaces\TreePageInterface;
@@ -50,6 +51,8 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  * - a fieldset by URL (by context): SEO, search engines, social networks, protection (UrlParameterFields);
  * - the keys of the internal links in the configuration of the developers (root);
  * - a button "go to the page" by published URL.
+ * In the quick edit opened from the website (austral.admin.form.quick_configure): the SEO of the URL displayed only
+ * (UrlParameterFields::configureQuick()).
  * The URLs that do not exist yet are prepared by the generator and saved with the object
  * (austral.admin.form.save_before).
  *
@@ -159,15 +162,7 @@ final class FormListener
 
     $entryMapper = new FormMapper('urlParameter', $this->urlParameterClass);
     $this->urlParameterFields->configure($entryMapper, $isMultiple, $isMultiple);
-    $mapper->addFieldset('urlParameter', false, Fieldset::POSITION_NONE)
-      ->add(CollectionEmbedField::create('urlParameters', [
-        'entry' => ['mapper' => $entryMapper],
-        'allow' => ['child' => false, 'add' => false, 'delete' => false],
-        'getter' => static fn (): array => $urlParameters,
-        // The URLs are changed in place by the form
-        'setter' => static function (): void {
-        },
-      ]));
+    $this->addUrlParameters($mapper, $entryMapper, $urlParameters);
 
     foreach ($urlParameters as $position => $urlParameter)
     {
@@ -182,6 +177,37 @@ final class FormListener
         ]), 99 + $position);
       }
     }
+  }
+
+  /**
+   * formQuickConfigure
+   * Listener of austral.admin.form.quick_configure: the SEO of the URL given by the page of the website
+   * (UrlQuickEditObjectProvider::PARAMETER_URL), when it is a URL of the object; without this parameter, of its only URL.
+   *
+   * @param FormAdminEvent $event
+   *
+   * @return void
+   */
+  public function formQuickConfigure(FormAdminEvent $event): void
+  {
+    $object = $event->getObject();
+    if (!$object instanceof EntityInterface || $object instanceof UrlParameterInterface || !$this->urlObjectRegistry->isMapped($object))
+    {
+      return;
+    }
+    $urlParameters = array_values($this->urlParameterGenerator->prepare($object));
+    $id = $event->getRequest()->query->all()[UrlQuickEditObjectProvider::PARAMETER_URL] ?? null;
+    if (null !== $id)
+    {
+      $urlParameters = array_values(array_filter($urlParameters, static fn (UrlParameterInterface $urlParameter): bool => $id === $urlParameter->getId()));
+    }
+    if (1 !== \count($urlParameters))
+    {
+      return;
+    }
+    $entryMapper = new FormMapper('urlParameter', $this->urlParameterClass);
+    $this->urlParameterFields->configureQuick($entryMapper);
+    $this->addUrlParameters($event->getMapper(), $entryMapper, $urlParameters);
   }
 
   /**
@@ -204,6 +230,29 @@ final class FormListener
     {
       $this->entityManager->persist($urlParameter);
     }
+  }
+
+  /**
+   * addUrlParameters
+   * Adds the forms of the URLs of the object to its form.
+   *
+   * @param FormMapper                     $mapper
+   * @param FormMapper                     $entryMapper   Mapper of the form of a URL
+   * @param list<UrlParameterInterface<T>> $urlParameters
+   *
+   * @return void
+   */
+  private function addUrlParameters(FormMapper $mapper, FormMapper $entryMapper, array $urlParameters): void
+  {
+    $mapper->addFieldset('urlParameter', false, Fieldset::POSITION_NONE)
+      ->add(CollectionEmbedField::create('urlParameters', [
+        'entry' => ['mapper' => $entryMapper],
+        'allow' => ['child' => false, 'add' => false, 'delete' => false],
+        'getter' => static fn (): array => $urlParameters,
+        // The URLs are changed in place by the form
+        'setter' => static function (): void {
+        },
+      ]));
   }
 
   /**

@@ -17,6 +17,8 @@
     "Austral\\AdminBundle\\Module\\ModuleFactory",
     "Austral\\AdminBundle\\Module\\ModuleRegistry",
     "Austral\\AdminBundle\\Page\\FormPage",
+    "Austral\\AdminBundle\\QuickEdit\\QuickEditObject",
+    "Austral\\AdminBundle\\QuickEdit\\QuickEditObjectProviderInterface",
     "Austral\\AdminBundle\\Routing\\AdminUrlGenerator",
     "Austral\\AdminBundle\\Security\\CsrfGuard",
     "Austral\\AdminBundle\\Security\\RoleTree",

@@ -889,7 +889,11 @@ In the modules of the entities with a URL:
 - the list gets a column of the status of the URL by context (named "URL status" with a single context, the label of
   the context otherwise), changed from the list when the user has the toggle right of the module of the URLs (read
   only otherwise), a column "URL access" (padlock and context of each protected URL), always shown, and a filter on
-  the status of the URLs.
+  the status of the URLs;
+- the quick edit from the website (`<twig:Austral:QuickEdit/>`, see "Quick edit from the website" in the README of
+  admin-bundle) opens the object of the URL displayed (the one kept by `UrlResolver::setRequestUrlParameter()`, as for
+  `<twig:Austral:SeoHead />`) in its language, with the SEO of this URL only: status, browser title and description with
+  the preview of Google, index and follow, protection (read only without its role).
 
 The dashboard shows the number of published URLs and of the other ones. The application changes or disables the
 modules in `config/packages/austral_admin.yaml`:
