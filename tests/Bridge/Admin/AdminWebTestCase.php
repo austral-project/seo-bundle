@@ -18,6 +18,7 @@ use Austral\SeoBundle\Entity\Interfaces\JsonLdMappingInterface;
 use Austral\SeoBundle\Entity\Interfaces\JsonLdMappingTranslateInterface;
 use Austral\SeoBundle\Tests\Fixtures\Admin\AdminKernel;
 use Austral\SeoBundle\Tests\Fixtures\Admin\Entity\User;
+use Austral\SeoBundle\Tests\Fixtures\Admin\UrlContextScope;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
 use Austral\SeoBundle\Tests\Fixtures\Entity\UrlParameter;
 use Doctrine\ORM\EntityManagerInterface;
@@ -182,6 +183,7 @@ abstract class AdminWebTestCase extends WebTestCase
   {
     parent::tearDown();
     unset($this->client);
+    UrlContextScope::$keys = null;
     self::restoreExceptionHandlers();
   }
 

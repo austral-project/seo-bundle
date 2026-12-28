@@ -11,6 +11,7 @@
     "Austral\\AdminBundle\\Event\\PageAdminEvent",
     "Austral\\AdminBundle\\Event\\PageRenderEvent",
     "Austral\\AdminBundle\\Event\\QueryAdminEvent",
+    "Austral\\AdminBundle\\Module\\ContentLanguages",
     "Austral\\AdminBundle\\Module\\Module",
     "Austral\\AdminBundle\\Module\\ModuleAction",
     "Austral\\AdminBundle\\Module\\ModuleDefinition",

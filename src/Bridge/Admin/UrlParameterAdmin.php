@@ -56,11 +56,13 @@ class UrlParameterAdmin extends Admin
    * @param UrlContextProviderInterface $urlContextProvider
    * @param UrlTree<T>                  $urlTree
    * @param UrlParameterFields          $urlParameterFields
+   * @param AdminUrlContexts            $adminUrlContexts
    */
   public function __construct(
     private readonly UrlContextProviderInterface $urlContextProvider,
     private readonly UrlTree $urlTree,
     private readonly UrlParameterFields $urlParameterFields,
+    private readonly AdminUrlContexts $adminUrlContexts,
   ) {
   }
 
@@ -69,6 +71,8 @@ class UrlParameterAdmin extends Admin
    */
   public function configureQuery(QueryAdminEvent $event): void
   {
+    // The URLs of the contexts of the user only, whatever the page (list, form, quick edit...)
+    $this->adminUrlContexts->restrict($event->getQueryBuilder(), $event->getRootAlias());
     if ($event->is(QueryAdminEvent::CONTEXT_LIST) || $event->is(QueryAdminEvent::CONTEXT_EXPORT))
     {
       $event->getQueryBuilder()->orderBy($event->getRootAlias().'.path', 'ASC');
@@ -82,7 +86,7 @@ class UrlParameterAdmin extends Admin
   {
     // A filter or a search shows the URLs found at every level: a flat list
     $filtered = $this->isFiltered($event->getRequest());
-    foreach ($this->urlContextProvider->getContexts() as $context)
+    foreach ($this->adminUrlContexts->all() as $context)
     {
       $event->addSection($this->sectionName($context), $this->urlContextProvider->getLabel($context), function (QueryBuilder $queryBuilder, string $alias) use ($context, $filtered): void {
         $queryBuilder->andWhere("{$alias}.language = :austral_seo_language")->setParameter('austral_seo_language', $context->language);

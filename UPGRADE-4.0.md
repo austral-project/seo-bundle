@@ -451,6 +451,17 @@ The 3.1 classes `Column\UrlParameterStatus`, `Form\Field\PathField` and `Form\Ty
 the lists of the objects with a URL get their status columns, the column "URL access" and the status filter from the
 bridge, and their forms get the SEO fieldsets.
 
+In the list of a translated entity with two languages of the content or more, the status of the URLs is no longer a
+column by context (`urlStatus_<context>`, as in 3.1): it is shown next to the code of each language in the column
+"Languages" of admin-bundle (`ListConfigurator::LANGUAGES_COLUMN`), whose arrow changes it (same right: the toggle of
+the module of the URLs). With several sites, the language shows the URL of the site of the domain of the admin, else of
+the first site of the object.
+
+> **Warning:** an Admin or a listener that reads or moves the columns `urlStatus_<context>` of such a list (e.g.
+> `$mapper->get('urlStatus_default_fr')`) no longer finds them: use `$event->getLanguagesColumn()?->getStatus('fr')`,
+> or `$event->removeLanguagesColumn()` in `configureListMapper()` to keep the columns by context. The export, the
+> entities that are not translated and the sites with one language are unchanged.
+
 ### Elasticsearch
 
 The listener is in `Bridge\ElasticSearch\` and loaded only when elastic-search-bundle is enabled. Only the published

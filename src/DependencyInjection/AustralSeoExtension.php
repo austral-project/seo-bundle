@@ -15,6 +15,7 @@ namespace Austral\SeoBundle\DependencyInjection;
 
 use Austral\AdminBundle\DependencyInjection\AdminModulesPrepender;
 use Austral\AdminBundle\Security\ModuleRoles;
+use Austral\SeoBundle\Context\UrlContextScopeInterface;
 use Austral\SeoBundle\Controller\ProtectionController;
 use Austral\SeoBundle\JsonLd\JsonLdProviderInterface;
 use Symfony\Component\Config\FileLocator;
@@ -117,6 +118,9 @@ class AustralSeoExtension extends Extension implements PrependExtensionInterface
     // The JSON-LD providers of the application (JsonLdProviderInterface): nodes of the JSON-LD of the pages
     $container->registerForAutoconfiguration(JsonLdProviderInterface::class)
       ->addTag(JsonLdProviderInterface::TAG);
+    // The scopes of the URL contexts of the application (UrlContextScopeInterface): the contexts seen in the admin
+    $container->registerForAutoconfiguration(UrlContextScopeInterface::class)
+      ->addTag(UrlContextScopeInterface::TAG);
   }
 
   /**

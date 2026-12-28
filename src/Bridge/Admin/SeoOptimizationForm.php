@@ -36,6 +36,7 @@ use Austral\SeoBundle\Routing\UrlGenerator;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Translation\TranslatorBagInterface;
 
@@ -155,6 +156,7 @@ class SeoOptimizationForm
    * @param ModuleRegistry               $moduleRegistry
    * @param RoleTree                     $roleTree                  Modules in the order of the navigation
    * @param AdminUrlGenerator            $adminUrls
+   * @param AdminUrlContexts             $adminUrlContexts          Contexts that the current user may see
    * @param TranslatorBagInterface       $translator                Catalogues of the translations (labels of the classes)
    * @param class-string                 $urlParameterClass         Entity of the URLs of the application
    * @param list<string>                 $contentLanguages          Languages of the content of the admin (austral_admin.languages.content)
@@ -171,6 +173,7 @@ class SeoOptimizationForm
     private readonly ModuleRegistry $moduleRegistry,
     private readonly RoleTree $roleTree,
     private readonly AdminUrlGenerator $adminUrls,
+    private readonly AdminUrlContexts $adminUrlContexts,
     private readonly TranslatorBagInterface $translator,
     private readonly string $urlParameterClass,
     private readonly array $contentLanguages = [],
@@ -179,23 +182,30 @@ class SeoOptimizationForm
 
   /**
    * selection
-   * The context, the class of object and the page shown, read from the query and checked; the contexts and the classes
-   * of the context (one COUNT query grouped by class) to choose from.
+   * The context, the class of object and the page shown, read from the query and checked; the contexts that the user may
+   * see (AdminUrlContexts) and the classes of the context (one COUNT query grouped by class) to choose from.
    *
    * @param Request $request
    *
    * @return Selection
+   *
+   * @throws AccessDeniedHttpException when the user is restricted to no context of the site
    */
   public function selection(Request $request): array
   {
     $contexts = [];
-    foreach ($this->urlContextProvider->getContexts() as $context)
+    foreach ($this->adminUrlContexts->all() as $context)
     {
       $contexts[$context->getKey()] = $context;
     }
     // Without a context in the query: the first one (the position of the domains), not the one of the host of the admin
     $contextKey = $this->queryValue($request, self::PARAMETER_CONTEXT, array_keys($contexts)) ?? array_key_first($contexts);
-    $context = null !== $contextKey ? $contexts[$contextKey] : $this->urlContextProvider->getCurrentContext();
+    $context = match (true)
+    {
+      null !== $contextKey => $contexts[$contextKey],
+      $this->adminUrlContexts->isRestricted() => throw new AccessDeniedHttpException('No URL context for the current user.'),
+      default => $this->urlContextProvider->getCurrentContext(),
+    };
 
     $groups = $this->groups($this->urlParameterEntityManager->getRepository()?->countByObjectClass($context) ?? []);
     $group = $this->queryValue($request, self::PARAMETER_GROUP, array_keys($groups)) ?? array_key_first($groups);

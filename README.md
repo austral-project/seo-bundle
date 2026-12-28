@@ -856,6 +856,13 @@ services:
         alias: App\Seo\MyUrlContextProvider
 ```
 
+In the admin, the current user sees the contexts of the languages of his content (`ContentLanguages` of admin-bundle)
+that every service tagged `austral_seo.url_context_scope` allows (`Context\UrlContextScopeInterface`, automatic for the
+classes of the application; domain-bundle: the domains of the user). The other contexts are left out of the module of
+the URLs (its sections, and a URL opened by its address answers 404), of the redirections (list, form, choice of the
+context), of the page "SEO optimization" (403 for a user without context) and of the columns of the URLs of the lists
+(`Bridge/Admin/AdminUrlContexts`). The website, the sitemap and the generation of the URLs see every context.
+
 ### Command
 
 ```bash
@@ -889,7 +896,10 @@ In the modules of the entities with a URL:
 - the list gets a column of the status of the URL by context (named "URL status" with a single context, the label of
   the context otherwise), changed from the list when the user has the toggle right of the module of the URLs (read
   only otherwise), a column "URL access" (padlock and context of each protected URL), always shown, and a filter on
-  the status of the URLs;
+  the status of the URLs. In the list of a translated entity with two languages of the content or more, the status is
+  shown next to the code of each language in the column "Languages" of admin-bundle, changed by its arrow (same right),
+  in place of the columns by context (with several sites: the site of the domain of the admin, else the first site of
+  the object);
 - the quick edit from the website (`<twig:Austral:QuickEdit/>`, see "Quick edit from the website" in the README of
   admin-bundle) opens the object of the URL displayed (the one kept by `UrlResolver::setRequestUrlParameter()`, as for
   `<twig:Austral:SeoHead />`) in its language, with the SEO of this URL only: status, browser title and description with
@@ -1035,3 +1045,5 @@ MIT, see [LICENSE](LICENSE).
 ## Credits
 
 Created by [Matthieu Beurel](https://www.mbeurel.com). Sponsored by [Yipikai Studio](https://yipikai.studio).
+
+Austral V4 is designed and maintained by Matthieu Beurel. Parts of the code, tests and documentation were written with the assistance of Claude (Anthropic); every change is reviewed by the maintainer.

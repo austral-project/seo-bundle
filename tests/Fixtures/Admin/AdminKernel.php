@@ -31,6 +31,7 @@ use Austral\SecurityBundle\Entity\Interfaces\UserInterface;
 use Austral\SeoBundle\AustralSeoBundle;
 use Austral\SeoBundle\Context\SingleSiteUrlContextProvider;
 use Austral\SeoBundle\Context\UrlContextProviderInterface;
+use Austral\SeoBundle\Context\UrlContextScopeInterface;
 use Austral\SeoBundle\Tests\Fixtures\Admin\Entity\Group;
 use Austral\SeoBundle\Tests\Fixtures\Admin\Entity\Role;
 use Austral\SeoBundle\Tests\Fixtures\Admin\Entity\User;
@@ -253,6 +254,8 @@ final class AdminKernel extends Kernel
         ->setArgument('$singleSiteUrlContextProvider', new Reference(SingleSiteUrlContextProvider::class))
         ->setArgument('$domains', $this->domains);
       $container->setAlias(UrlContextProviderInterface::class, AdminUrlContextProvider::class);
+      // The contexts seen by the user in the admin, chosen by the test
+      $container->register(UrlContextScope::class, UrlContextScope::class)->addTag(UrlContextScopeInterface::TAG);
     });
   }
 

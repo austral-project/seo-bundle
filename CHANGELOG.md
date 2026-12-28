@@ -12,6 +12,7 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Added
 
+- Scopes of the URL contexts in the admin (`Context\UrlContextScopeInterface`, tag `austral_seo.url_context_scope`, autoconfigured; `Bridge/Admin/AdminUrlContexts`): the module of the URLs, the redirections, the page "SEO optimization" and the columns of the URLs of the lists show the contexts of the languages of the content of the user (`ContentLanguages` of admin-bundle) that every scope allows (domain-bundle: his domains); a URL or a redirection of another context answers 404. `UrlParameterAdmin`, `RedirectionAdmin`, `SeoOptimizationForm` and `Listener\ListListener` get `AdminUrlContexts`
 - Quick edit from the website (component `<twig:Austral:QuickEdit/>` of admin-bundle): `Bridge\Admin\QuickEdit\UrlQuickEditObjectProvider`
   gives the object of the URL displayed, and `FormListener::formQuickConfigure()` adds the SEO of this URL to its form
   (`UrlParameterFields::configureQuick()`): status, title, description, index, follow and protection.
@@ -205,6 +206,7 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Changed
 
+- **BREAKING** In the page of the list of a translated entity with two languages of the content or more (column "Languages" of admin-bundle, `ListAdminEvent::getLanguagesColumn()`), `Bridge\Admin\Listener\ListListener` no longer adds the columns `urlStatus_<context>`: the status of the URL in each language is given to the column of the languages (`LanguagesColumn::setStatus()`), its label in its colors next to the code of the language, its arrow changing it with the same toggle and the same right; the column of the languages takes their place, before "URL access". The URL of a language: its context of this language in the site of the current context, else its first site. The export, the entities not translated and a single language keep the columns by context. Requires admin-bundle with `LanguagesColumn`. See [UPGRADE-4.0](UPGRADE-4.0.md)
 - **BREAKING** `Controller\ProtectionController::__construct()` takes `UrlContextProviderInterface` after `UrlGenerator`.
 - **BREAKING** `Routing\UrlResolver::resolve()` returns `null` for an active redirection to its own path (it never ended).
 - **BREAKING** The form of a redirection refuses an empty destination (but for a 410) and a destination that is the
@@ -266,6 +268,8 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Fixed
 
+- Darkmode: the texts of the Google preview take the colors of the dark theme of Google. They kept those of the light theme,
+  unreadable on the dark background.
 - Protection: on a site in several languages, the right password answered 404 out of the first language, as the route
   `austral_seo_protection_unlock` has no language. The URL is searched in every context of the host of the request, never
   in another host.

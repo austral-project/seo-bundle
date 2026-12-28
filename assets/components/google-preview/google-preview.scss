@@ -73,3 +73,10 @@
     }
   }
 }
+
+// Darkmode: the background follows the theme of the admin, so the texts take the colors of the dark theme of Google.
+body.dark .google-preview-content {
+  --color-google-black: #BDC1C6;
+  --color-google-grey: #9AA0A6;
+  --color-google-blue: #8AB4F8;
+}

@@ -82,6 +82,7 @@ services:
       $translator:                '@translator'
       $urlParameterClass:         '%austral.entity.url_parameter.class%'
       $contentLanguages:          '%austral_admin.languages.content%'
+      $adminUrlContexts:          '@Austral\SeoBundle\Bridge\Admin\AdminUrlContexts'
 
   ##### Google preview: breadcrumb of the host and the path before the last part of the path
   Austral\SeoBundle\Bridge\Admin\Twig\GooglePreviewExtension:
@@ -96,12 +97,20 @@ services:
     tags:
       - { name: kernel.reset, method: reset }
 
+  ##### URL contexts that the current user may see: the languages of his content, the scopes (domain-bundle...)
+  Austral\SeoBundle\Bridge\Admin\AdminUrlContexts:
+    arguments:
+      $urlContextProvider: '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $contentLanguages:   '@Austral\AdminBundle\Module\ContentLanguages'
+      $scopes:             !tagged_iterator austral_seo.url_context_scope
+
   ##### Admin classes of the modules
   Austral\SeoBundle\Bridge\Admin\UrlParameterAdmin:
     arguments:
       $urlContextProvider: '@Austral\SeoBundle\Context\UrlContextProviderInterface'
       $urlTree:            '@Austral\SeoBundle\Bridge\Admin\UrlTree'
       $urlParameterFields: '@Austral\SeoBundle\Bridge\Admin\UrlParameterFields'
+      $adminUrlContexts:   '@Austral\SeoBundle\Bridge\Admin\AdminUrlContexts'
     tags:
       - { name: austral.admin }
 
@@ -119,6 +128,7 @@ services:
     arguments:
       $authorizationChecker: '@security.authorization_checker'
       $urlContextProvider:   '@Austral\SeoBundle\Context\UrlContextProviderInterface'
+      $adminUrlContexts:     '@Austral\SeoBundle\Bridge\Admin\AdminUrlContexts'
     tags:
       - { name: austral.admin }
 
@@ -194,6 +204,7 @@ services:
       $urlParameterFields:        '@Austral\SeoBundle\Bridge\Admin\UrlParameterFields'
       $urlModuleLocator:          '@Austral\SeoBundle\Bridge\Admin\UrlModuleLocator'
       $adminUrls:                 '@austral.admin.url_generator'
+      $adminUrlContexts:          '@Austral\SeoBundle\Bridge\Admin\AdminUrlContexts'
     tags:
       - { name: kernel.event_listener, event: austral.admin.list.configure, method: listConfigure }
       - { name: kernel.event_listener, event: austral.admin.filter.configure, method: filterConfigure }

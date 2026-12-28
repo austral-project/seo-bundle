@@ -53,10 +53,12 @@ class RedirectionAdmin extends Admin
    *
    * @param AuthorizationCheckerInterface $authorizationChecker
    * @param UrlContextProviderInterface   $urlContextProvider
+   * @param AdminUrlContexts              $adminUrlContexts
    */
   public function __construct(
     private readonly AuthorizationCheckerInterface $authorizationChecker,
     private readonly UrlContextProviderInterface $urlContextProvider,
+    private readonly AdminUrlContexts $adminUrlContexts,
   ) {
   }
 
@@ -65,6 +67,8 @@ class RedirectionAdmin extends Admin
    */
   public function configureQuery(QueryAdminEvent $event): void
   {
+    // The redirections of the contexts of the user only, whatever the page (list, form...)
+    $this->adminUrlContexts->restrict($event->getQueryBuilder(), $event->getRootAlias());
     if ($event->is(QueryAdminEvent::CONTEXT_LIST) || $event->is(QueryAdminEvent::CONTEXT_EXPORT))
     {
       $event->getQueryBuilder()->orderBy($event->getRootAlias().'.urlSource', 'ASC');
@@ -179,14 +183,14 @@ class RedirectionAdmin extends Admin
 
   /**
    * contextField
-   * The context of the redirection (domain + language), chosen among the contexts of the site.
+   * The context of the redirection (domain + language), chosen among the contexts of the site that the user may see.
    *
    * @return SelectField
    */
   private function contextField(): SelectField
   {
     $contexts = [];
-    foreach ($this->urlContextProvider->getContexts() as $context)
+    foreach ($this->adminUrlContexts->all() as $context)
     {
       $contexts[$context->getKey()] = $context;
     }
