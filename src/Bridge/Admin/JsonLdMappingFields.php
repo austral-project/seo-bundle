@@ -479,7 +479,7 @@ class JsonLdMappingFields
    * propertyGroups
    * A group by property of a type in a container (fieldset or group), for the mapping of the module: its source, its
    * variable and its value (propertyFields()); for a list whose source is a collection of the object, a group by
-   * sub-property, on the variables of the objects of the collection.
+   * sub-property under it, on the variables of the objects of the collection.
    *
    * @param LayoutNode             $container
    * @param JsonLdTypeInterface    $type
@@ -495,12 +495,16 @@ class JsonLdMappingFields
     $itemClasses = $this->itemClasses($type, MappingRow::fromEntity($mapping, null), $objectClass);
     foreach ($type->getProperties() as $property)
     {
-      $group = $container->addGroup("jsonLd_{$this->key($property->name)}", $this->propertyLabel($property))
-        ->setStyle(Group::STYLE_CARD);
-      $this->propertyFields($group, $property, $mapping, $variables, $objectClass, null, null);
+      $group = $container->addGroup("jsonLd_{$this->key($property->name)}", $this->propertyLabel($property));
       $itemClass = $itemClasses[$property->name] ?? null;
       if ($property->hasItems() && null !== $itemClass)
       {
+        // One under the other, on the whole width: side by side, the fields of the sub-properties overlap
+        $group->setDirection(Group::DIRECTION_COLUMN);
+        $sourceGroup = $group->addGroup("jsonLd_{$this->key($property->name)}__source", false)
+          ->setStyle(Group::STYLE_CARD);
+        $this->propertyFields($sourceGroup, $property, $mapping, $variables, $objectClass, null, null);
+        $sourceGroup->end();
         $itemVariables = $this->variableCatalog->getVariables($objectClass, $itemClass);
         foreach ($property->children as $child)
         {
@@ -509,6 +513,11 @@ class JsonLdMappingFields
           $this->propertyFields($childGroup, $child, $mapping, $itemVariables, $objectClass, $property, $itemClass);
           $childGroup->end();
         }
+      }
+      else
+      {
+        $group->setStyle(Group::STYLE_CARD);
+        $this->propertyFields($group, $property, $mapping, $variables, $objectClass, null, null);
       }
       $group->end();
     }

@@ -607,7 +607,7 @@ class News extends Entity implements UrlParameterAwareInterface
 The same rules as the module apply (closed list of variables, types disabled in the configuration). An unknown type,
 property or variable is logged (warning) and ignored; the rest of the attribute is used.
 
-The list of the module shows these defaults with the rows, with the badge "By default". "Customize" (POST with the
+The list of the module shows these defaults with the rows, with the badge "Defined in the code". "Customize" (POST with the
 CSRF token, right `create` of the module) copies a default as a row of every page of its type of page for every
 domain, its texts in the current language, then opens its form. A row of the module replaces the attribute.
 

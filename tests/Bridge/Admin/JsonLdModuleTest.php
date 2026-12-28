@@ -377,7 +377,7 @@ final class JsonLdModuleTest extends AdminWebTestCase
     $this->login('admin');
     $crawler = $this->client->request('GET', '/austral-admin/seo/json-ld');
     self::assertResponseIsSuccessful();
-    self::assertStringContainsString('By default', $crawler->filter('tbody')->text(), 'The defaults are listed.');
+    self::assertStringContainsString('Defined in the code', $crawler->filter('tbody')->text(), 'The defaults are listed.');
     self::assertCount(0, $crawler->filter('form[action*="/austral-admin/seo/json-ld/customize"]'), 'No button "Customize" without the right to create.');
     $this->client->request('GET', '/austral-admin/seo/json-ld/new');
     self::assertResponseStatusCodeSame(403, 'Creation: ROLE_SEO_JSON_LD_CREATE.');
@@ -388,7 +388,7 @@ final class JsonLdModuleTest extends AdminWebTestCase
 
   /**
    * A single list: the mappings of the database and the structured data by default of the entities (#[JsonLd]) not
-   * customized, with the badge "By default" and the button "Customize" (a form POST with the CSRF token of the admin).
+   * customized, with the badge "Defined in the code" and the button "Customize" (a form POST with the CSRF token of the admin).
    * Customizing copies the default in a mapping of every page of the type (free texts in the translation), opens its
    * form, and the default leaves the list; a default already customized or unknown is refused with a message.
    */
@@ -401,7 +401,7 @@ final class JsonLdModuleTest extends AdminWebTestCase
     self::assertResponseIsSuccessful();
     $list = $crawler->filter('tbody')->text();
     self::assertStringContainsString('Event', $list, 'A mapping of the database.');
-    self::assertStringContainsString('By default', $list, 'The badge of a default.');
+    self::assertStringContainsString('Defined in the code', $list, 'The badge of a default.');
     self::assertStringContainsString('Actuality', $crawler->filter('#list-seo-json-ld-objectClass-default-Austral_SeoBundle_Tests_Fixtures_Entity_News_article')->text());
     self::assertStringContainsString('NewsArticle', $crawler->filter('#list-seo-json-ld-typeKey-default-Austral_SeoBundle_Tests_Fixtures_Entity_News_article')->text());
     self::assertCount(0, $crawler->filter('#list-seo-json-ld-isEnabled-default-Austral_SeoBundle_Tests_Fixtures_Entity_News_article form'), 'A default has no switch.');
@@ -426,7 +426,7 @@ final class JsonLdModuleTest extends AdminWebTestCase
 
     $crawler = $this->client->request('GET', '/austral-admin/seo/json-ld');
     self::assertCount(0, $crawler->filter('form[action*="/austral-admin/seo/json-ld/customize"]'), 'Customized: not a default anymore.');
-    self::assertStringNotContainsString('By default', $crawler->filter('tbody')->text());
+    self::assertStringNotContainsString('Defined in the code', $crawler->filter('tbody')->text());
     $this->client->request('POST', self::CUSTOMIZE_NEWS, ['_token' => $this->csrfToken('/austral-admin/seo/json-ld')]);
     self::assertResponseRedirects();
     self::assertStringEndsWith('/austral-admin/seo/json-ld', (string) $this->client->getResponse()->headers->get('Location'));
@@ -452,7 +452,7 @@ final class JsonLdModuleTest extends AdminWebTestCase
     $text = $crawler->filter($cell)->text();
     self::assertStringContainsString('NewsArticle', $text);
     self::assertStringContainsString('(replaced by: The whole site, Every domain)', $text);
-    self::assertStringContainsString('By default', $text);
+    self::assertStringContainsString('Defined in the code', $text);
     self::assertCount(1, $crawler->filter('form[action="'.self::CUSTOMIZE_NEWS.'"]'), 'Still customizable.');
 
     $mapping = $this->doctrine()->find(JsonLdMapping::class, $id);

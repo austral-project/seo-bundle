@@ -13,10 +13,13 @@ declare(strict_types=1);
 
 namespace Austral\SeoBundle\Tests\Bridge\Admin;
 
+use Austral\FormBundle\Layout\Group;
+use Austral\FormBundle\Mapper\FormMapper;
 use Austral\SeoBundle\Bridge\Admin\JsonLdMappingFields;
 use Austral\SeoBundle\JsonLd\Catalog\JsonLdTypeInterface;
 use Austral\SeoBundle\JsonLd\Mapping\ListSource;
 use Austral\SeoBundle\JsonLd\Mapping\OrderDirection;
+use Austral\SeoBundle\Tests\Fixtures\Entity\JsonLdMapping;
 use Austral\SeoBundle\Tests\Fixtures\Entity\News;
 use Austral\SeoBundle\Tests\Fixtures\Entity\Page;
 use Austral\SeoBundle\Tests\Fixtures\Entity\UrlParameter;
@@ -302,6 +305,40 @@ final class JsonLdMappingFieldsTest extends TestCase
     self::assertSame([], $fields->itemClasses($kit->type('recipe'), $row, null), 'Without class: no collection.');
     self::assertSame('json_ld.types.recipe', $fields->typeLabel('recipe'));
     self::assertSame('unknown_type', $fields->typeLabel('unknown_type'));
+  }
+
+  /**
+   * A list whose source is a collection: its source, then a group by sub-property, one under the other. Side by side,
+   * their fields overlap. A property without collection keeps its fields in a row.
+   */
+  public function testTheSubPropertiesOfAListAreOneUnderTheOther(): void
+  {
+    $kit = new JsonLdKit();
+    $type = $kit->type('recipe');
+    self::assertInstanceOf(JsonLdTypeInterface::class, $type);
+    $mapping = new JsonLdMapping();
+    $mapping->setTypeKey('recipe')->setObjectClass(Recipe::class)->setPropertyValues(['recipeInstructions' => ['source' => 'variable', 'variable' => 'object.steps']]);
+    $container = new FormMapper()->addFieldset('properties');
+
+    $this->fields($kit)->propertyGroups($container, $type, $mapping, Recipe::class);
+
+    $list = $container->addGroup('jsonLd_recipeInstructions');
+    self::assertSame(Group::DIRECTION_COLUMN, $list->getDirection());
+    self::assertNull($list->getStyle());
+    $groups = $list->getChildNodes();
+    self::assertGreaterThan(1, \count($groups));
+    self::assertCount(\count($list->getChildren()), $groups, 'Only groups: no field beside them.');
+    foreach ($groups as $group)
+    {
+      self::assertInstanceOf(Group::class, $group);
+      self::assertSame(Group::DIRECTION_ROW, $group->getDirection());
+      self::assertSame(Group::STYLE_CARD, $group->getStyle());
+    }
+    self::assertContains('jsonLdSource_recipeInstructions', reset($groups)->getFieldNames());
+
+    $name = $container->addGroup('jsonLd_name');
+    self::assertSame(Group::DIRECTION_ROW, $name->getDirection());
+    self::assertContains('jsonLdSource_name', $name->getFieldNames());
   }
 
   /**

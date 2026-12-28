@@ -268,6 +268,10 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Fixed
 
+- JSON-LD: two paragraphs, two items of a list or two lines (`<br>`) of a rich text are separated by a space. They were
+  written as a single word: `First.Second`.
+- Module "Structured data": the sub-properties of a list whose source is a collection (the questions of a `FAQPage`...) are one
+  under the other. They were side by side, and their fields overlapped.
 - Darkmode: the texts of the Google preview take the colors of the dark theme of Google. They kept those of the light theme,
   unreadable on the dark background.
 - Protection: on a site in several languages, the right password answered 404 out of the first language, as the route

@@ -537,7 +537,7 @@ json_ld:
     googleTest:                                 Tester dans Google
     truncated:                                  "(vérifié sur les %limit% premières pages de chaque contexte seulement)"
   default:
-    badge:                                      Par défaut
+    badge:                                      Défini dans le code
     customize:                                  Personnaliser
     replacedBy:                                 "%type% (remplacé par : %target%, %domain%)"
     flash:

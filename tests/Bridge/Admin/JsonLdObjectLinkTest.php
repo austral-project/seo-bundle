@@ -224,7 +224,7 @@ final class JsonLdObjectLinkTest extends AdminWebTestCase
     self::assertResponseIsSuccessful();
     $all = $this->rows($crawler);
     self::assertCount(8, $all, '7 mappings and the default #[JsonLd] of News: '.implode(' | ', $all));
-    self::assertStringContainsString('By default', implode(' ', $all));
+    self::assertStringContainsString('Defined in the code', implode(' ', $all));
 
     $value = Page::class.'#'.$page->getId();
     $crawler = $this->filtered($value);
@@ -234,7 +234,7 @@ final class JsonLdObjectLinkTest extends AdminWebTestCase
     self::assertStringNotContainsString('URL to choose', implode(' ', $rows));
     self::assertStringContainsString('Pricing', implode(' ', $rows));
     self::assertStringNotContainsString('Contact', implode(' ', $rows));
-    self::assertStringNotContainsString('By default', implode(' ', $rows), 'No default #[JsonLd] on a filtered list.');
+    self::assertStringNotContainsString('Defined in the code', implode(' ', $rows), 'No default #[JsonLd] on a filtered list.');
     self::assertStringContainsString(JsonLdMappingAdmin::PARAMETER_OBJECT.'='.rawurlencode($value), (string) $crawler->filter('a.austral-list-action--create')->attr('href'));
     self::assertContains($value, $crawler->filter('select[name*="jsonLdObject"] option')->each(static fn (Crawler $option): string => (string) $option->attr('value')), 'The object in the choices of the filter.');
 

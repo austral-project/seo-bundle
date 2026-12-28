@@ -194,7 +194,9 @@ enum PropertyType: string
     {
       return null;
     }
-    $text = html_entity_decode(strip_tags((string) $value), \ENT_QUOTES | \ENT_HTML5, 'UTF-8');
+    // The end of a block is a white space: two paragraphs must not become a single word
+    $html = (string) preg_replace('~</(?:p|div|li|h[1-6]|dt|dd|td|th|tr|blockquote|pre)>|<br\b~i', ' $0', (string) $value);
+    $text = html_entity_decode(strip_tags($html), \ENT_QUOTES | \ENT_HTML5, 'UTF-8');
     $text = trim((string) preg_replace('/\s+/u', ' ', $text));
 
     return '' !== $text ? $text : null;

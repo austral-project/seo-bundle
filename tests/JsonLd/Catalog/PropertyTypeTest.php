@@ -46,6 +46,7 @@ final class PropertyTypeTest extends TestCase
     yield 'boolean' => [PropertyType::Boolean, 'false', false];
     yield 'not a boolean' => [PropertyType::Boolean, 'maybe', null];
     yield 'HTML' => [PropertyType::Text, "<p>A  <b>bold</b>\n text &amp; more</p>", 'A bold text & more'];
+    yield 'HTML blocks' => [PropertyType::Text, '<p>First.</p><ul><li>Second</li><li>Third<br>line</li></ul>', 'First. Second Third line'];
     yield 'empty' => [PropertyType::Text, '<p> </p>', null];
     yield 'person' => [PropertyType::Person, 'Ann', ['@type' => 'Person', 'name' => 'Ann']];
     yield 'organization' => [PropertyType::Organization, 'Austral', ['@type' => 'Organization', 'name' => 'Austral']];
