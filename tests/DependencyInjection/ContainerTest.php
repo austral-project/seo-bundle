@@ -1072,7 +1072,10 @@ final class ContainerTest extends TestCase
     $container->setDefinition(self::RESOLVE_TARGET_ENTITY, new Definition(ResolveTargetEntityListener::class)->setPublic(true));
 
     new AustralCacheBundle()->build($container);
+    // Without its bridges: they need services of admin-bundle that this bundle does not use
+    $container->setParameter('kernel.bundles', []);
     new AustralCacheExtension()->load($cacheConfigs, $container);
+    $container->setParameter('kernel.bundles', $kernelBundles);
     new AustralSeoBundle()->build($container);
     new AustralSeoExtension()->load($configs, $container);
     // Set by the application (parameters.yaml points to App\Entity\Austral\SeoBundle\...)

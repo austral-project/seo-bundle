@@ -504,7 +504,7 @@ final class SeoModulesTest extends AdminWebTestCase
     self::assertSame('0', $crawler->filter('.tile--urls-draft .tile-value')->text());
     self::assertCount(2, $crawler->filter('.austral-admin-dashboard-block--tiles .tile--urls-published, .austral-admin-dashboard-block--tiles .tile--urls-draft'), 'In the tiles of the admin.');
     $statuses = $crawler->filter('.austral-admin-dashboard-block--statuses .details-item')->each(static fn ($item): string => $item->filter('.details-label-value')->text().' '.$item->filter('.status-area')->text());
-    self::assertSame(['Index Yes', 'Follow Yes', 'Sitemap Yes', 'HTTPS No'], $statuses, 'The statuses of the context, then the one of the admin.');
+    self::assertSame(['Index Yes', 'Follow Yes', 'Sitemap Yes', 'HTTPS No', 'Site open to the visitors Yes'], $statuses, 'The statuses of the context, then those of the admin.');
 
     // A user who cannot list the URLs: tiles of information
     $this->grant('admin', ['ROLE_ADMIN_ACCESS']);
