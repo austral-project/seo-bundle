@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\SeoBundle\Tests;
 
+use Austral\SeoBundle\Index\UrlIndex;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -65,6 +66,9 @@ final class TranslationsTest extends TestCase
     {
       yield "austral: protection.{$key}" => ['austral', "protection.{$key}"];
     }
+    // The beginning of the keys of the cache: its name on the page of the caches (cache-bundle)
+    $type = explode('.', UrlIndex::CACHE_TAG)[0];
+    yield 'austral: cache.types' => ['austral', "cache.types.{$type}"];
   }
 
   #[DataProvider('usedKeys')]

@@ -12,6 +12,7 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Added
 
+- Translation `cache.types.austral_seo` (en, fr): the name of the entries of the bundle (URLs, sitemap) on the page of the caches of cache-bundle
 - Scopes of the URL contexts in the admin (`Context\UrlContextScopeInterface`, tag `austral_seo.url_context_scope`, autoconfigured; `Bridge/Admin/AdminUrlContexts`): the module of the URLs, the redirections, the page "SEO optimization" and the columns of the URLs of the lists show the contexts of the languages of the content of the user (`ContentLanguages` of admin-bundle) that every scope allows (domain-bundle: his domains); a URL or a redirection of another context answers 404. `UrlParameterAdmin`, `RedirectionAdmin`, `SeoOptimizationForm` and `Listener\ListListener` get `AdminUrlContexts`
 - Quick edit from the website (component `<twig:Austral:QuickEdit/>` of admin-bundle): `Bridge\Admin\QuickEdit\UrlQuickEditObjectProvider`
   gives the object of the URL displayed, and `FormListener::formQuickConfigure()` adds the SEO of this URL to its form

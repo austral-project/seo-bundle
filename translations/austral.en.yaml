@@ -567,3 +567,8 @@ json_ld:
       pages:                                    "The copy is disabled: change its pages before enabling it."
       pagesOrDomain:                            "The copy is disabled: change its pages or its domain before enabling it."
       url:                                      "The copy is disabled: choose another URL of the page before enabling it."
+
+# Name of the type of the entries of the bundle on the page of the caches of cache-bundle
+cache:
+  types:
+    austral_seo:                                'SEO: URLs and sitemap'

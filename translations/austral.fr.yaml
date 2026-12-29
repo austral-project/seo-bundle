@@ -567,3 +567,8 @@ json_ld:
       pages:                                    "La copie est désactivée : changez ses pages avant de l'activer."
       pagesOrDomain:                            "La copie est désactivée : changez ses pages ou son domaine avant de l'activer."
       url:                                      "La copie est désactivée : choisissez une autre URL de la page avant de l'activer."
+
+# Name of the type of the entries of the bundle on the page of the caches of cache-bundle
+cache:
+  types:
+    austral_seo:                                'SEO : adresses et sitemap'
