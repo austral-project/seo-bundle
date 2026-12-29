@@ -206,6 +206,7 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Changed
 
+- Navigation of the admin: the position of the module SEO is 200 (520 before), the first of the settings of the site
 - **BREAKING** In the page of the list of a translated entity with two languages of the content or more (column "Languages" of admin-bundle, `ListAdminEvent::getLanguagesColumn()`), `Bridge\Admin\Listener\ListListener` no longer adds the columns `urlStatus_<context>`: the status of the URL in each language is given to the column of the languages (`LanguagesColumn::setStatus()`), its label in its colors next to the code of the language, its arrow changing it with the same toggle and the same right; the column of the languages takes their place, before "URL access". The URL of a language: its context of this language in the site of the current context, else its first site. The export, the entities not translated and a single language keep the columns by context. Requires admin-bundle with `LanguagesColumn`. See [UPGRADE-4.0](UPGRADE-4.0.md)
 - **BREAKING** `Controller\ProtectionController::__construct()` takes `UrlContextProviderInterface` after `UrlGenerator`.
 - **BREAKING** `Routing\UrlResolver::resolve()` returns `null` for an active redirection to its own path (it never ended).
