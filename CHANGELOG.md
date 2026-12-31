@@ -270,6 +270,7 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Fixed
 
+- List of the structured data: a row is named by its type, its target and its domain for the screen readers, the type alone was the same on several rows
 - JSON-LD: two paragraphs, two items of a list or two lines (`<br>`) of a rich text are separated by a space. They were
   written as a single word: `First.Second`.
 - Module "Structured data": the sub-properties of a list whose source is a collection (the questions of a `FAQPage`...) are one

@@ -1129,6 +1129,8 @@ final class JsonLdMappingAdmin extends Admin
   private function addColumns(ListMapper $mapper, ?\Closure $toggleUrl, bool|\Closure $toggleGranted, ?array $replacedBy = null): void
   {
     $mapper
+      // The same type can be set for several targets and domains: the three name the row for the screen readers
+      ->setOptions(['row_header' => ['typeKey', 'objectClass', 'domainId']])
       ->add(new ValueColumn('typeKey', [
         'label' => 'fields.jsonLdType.entitled',
         'getter' => fn (JsonLdMappingInterface $mapping): string => $this->typeLabel($mapping, $replacedBy[spl_object_id($mapping)] ?? null),
