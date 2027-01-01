@@ -270,6 +270,7 @@ See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Fixed
 
+- SEO optimization: the fields of a URL are in a group with the name of the page (RGAA 11.5); the texts of a URL in another language than the page have the attribute `lang` (RGAA 8.7); the panels of the tabs are `div`, no longer the items of a list (RGAA 9.3).
 - List of the structured data: a row is named by its type, its target and its domain for the screen readers, the type alone was the same on several rows
 - JSON-LD: two paragraphs, two items of a list or two lines (`<br>`) of a rich text are separated by a space. They were
   written as a single word: `First.Second`.

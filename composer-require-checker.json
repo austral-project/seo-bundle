@@ -28,6 +28,7 @@
     "Austral\\AdminBundle\\Page\\ListUrlStore",
     "Austral\\AdminBundle\\Security\\ModuleRoles",
     "Austral\\AdminBundle\\Security\\ModuleRolesFactory",
+    "Austral\\AdminBundle\\Page\\ContentLanguageView",
     "Austral\\ElasticSearchBundle\\Configuration\\ElasticSearchConfiguration",
     "Austral\\ElasticSearchBundle\\Event\\ElasticSearchSelectObjectsEvent",
     "Austral\\ElasticSearchBundle\\Mapping\\ElasticSearchMapping",

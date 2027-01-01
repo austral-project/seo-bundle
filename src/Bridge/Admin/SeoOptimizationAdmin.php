@@ -16,6 +16,7 @@ namespace Austral\SeoBundle\Bridge\Admin;
 use Austral\AdminBundle\Admin\Admin;
 use Austral\AdminBundle\Event\PageAdminEvent;
 use Austral\AdminBundle\Module\ModuleAction;
+use Austral\AdminBundle\Page\ContentLanguageView;
 use Austral\AdminBundle\Page\FormPage;
 use Austral\AdminBundle\Routing\AdminUrlGenerator;
 use Austral\FormBundle\Handler\FormHandler;
@@ -125,8 +126,10 @@ class SeoOptimizationAdmin extends Admin
       $event->setStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 
+    $view = $form->createView();
+    ContentLanguageView::mark($view, ContentLanguageView::language($selection['context']->language, $request->getLocale()));
     $event->setTemplate(FormPage::TEMPLATE)->addVars([
-      'form' => $form->createView(),
+      'form' => $view,
       'object' => null,
       'create' => false,
       'title' => null,

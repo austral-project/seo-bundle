@@ -17,6 +17,7 @@
 {%- set pathLast = urlParameter.pathLast|default('') -%}
 {%- set path = urlParameter.path|default('') -%}
 {%- set basePath = '/' ~ (pathLast != '' and path ends with pathLast ? path|slice(0, path|length - pathLast|length) : (path != '' ? path ~ '/' : '')) -%}
+{%- set preview_lang -%}{%- if urlParameter.language and urlParameter.language != (app.request.locale ?? '') %} lang="{{ urlParameter.language|replace({'_': '-'}) }}"{% endif -%}{%- endset -%}
 {%- set breadcrumb = austral_seo_google_breadcrumb(urlParameter) -%}
 {%- set titleDefault = 'fields.seoTitle.entitled'|trans({}, 'austral') -%}
 {#- Ids of the fields refreshing the preview: the fields of the form of the URL first -#}
@@ -39,14 +40,14 @@
           <span class="value">{{ pathLast|e }}</span>
         {% endif %}
       </div>
-      <div class="title">
+      <div class="title"{{ preview_lang }}>
         {%- if ids.seoTitle is defined %}
           <span class="value" data-refresh-value-by="#{{ ids.seoTitle }}" data-default-value="{{ urlParameter.name ?: titleDefault }}">{{ (urlParameter.seoTitle ?: urlParameter.name ?: titleDefault)|e }}</span>
         {% else %}
           <span class="value">{{ (urlParameter.seoTitle ?: urlParameter.name ?: titleDefault)|e }}</span>
         {% endif %}
       </div>
-      <div class="description">
+      <div class="description"{{ preview_lang }}>
         {%- if ids.seoDescription is defined %}
           <span class="value" data-refresh-value-by="#{{ ids.seoDescription }}" data-default-value="">{{ urlParameter.seoDescription|default('')|e }}</span>
         {% else %}

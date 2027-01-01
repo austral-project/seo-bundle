@@ -57,6 +57,9 @@ final class SeoOptimizationContextsTest extends AdminWebTestCase
     self::assertCount(0, $crawler->filter('[aria-current="false"]'));
     self::assertCount(1, $crawler->filter("[data-tab=\"titles\"] [data-url-parameter=\"{$english->getId()}\"]"));
     self::assertCount(0, $crawler->filter("[data-tab=\"titles\"] [data-url-parameter=\"{$french->getId()}\"]"));
+    $row = $crawler->filter("[data-tab=\"titles\"] [data-url-parameter=\"{$english->getId()}\"]");
+    self::assertNotEmpty($row->attr('data-collection-entry-name'), 'The name of the group of its fields.');
+    self::assertCount(0, $crawler->filter('.austral-admin-form-main [lang]'), 'The language of the page.');
     self::assertStringContainsString('context=default_fr', (string) $crawler->filter('[data-seo-optimization-contexts] a')->attr('href'));
 
     $crawler = $this->client->request('GET', self::PAGE.'?context=default_fr');
@@ -65,6 +68,12 @@ final class SeoOptimizationContextsTest extends AdminWebTestCase
     self::assertSame('FR', trim($crawler->filter('[data-seo-optimization-contexts] [aria-current="page"]')->text()));
     self::assertCount(1, $crawler->filter("[data-tab=\"titles\"] [data-url-parameter=\"{$french->getId()}\"]"));
     self::assertCount(0, $crawler->filter("[data-tab=\"titles\"] [data-url-parameter=\"{$english->getId()}\"]"));
+    // The contents in another language than the page
+    self::assertCount(1, $crawler->filter("[data-tab=\"titles\"] [data-url-parameter=\"{$french->getId()}\"] [lang=\"fr\"]"));
+    foreach (["titles][{$french->getId()}][seoTitle", "titles][{$french->getId()}][seoDescription", "urls][{$french->getId()}][pathLast"] as $name)
+    {
+      self::assertSame('fr', $crawler->filter("[name=\"seo[{$name}]\"]")->attr('lang'), $name);
+    }
   }
 
   /**

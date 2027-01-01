@@ -8,21 +8,25 @@
  # lists, url-access-column), its absolute URL and the link to the form of its object (else of the URL in the module of
  # the URLs, else none). Variables: form (the form of the URL, its value is the UrlParameter), rows (by id of URL: url,
  # edit_url, protected).
+ # The name of the row (data-collection-entry-name) is the one of its group of fields for the screen readers
+ # (collection.js of design-bundle); in another language than the page, it has its attribute lang.
  # The values are escaped before the components (Title and Text do not escape).
  #}
 {%- set urlParameter = form.vars.value -%}
 {%- set links = rows[urlParameter.id] ?? {} -%}
+{%- set row_name = urlParameter.name ?: urlParameter.path -%}
+{%- set row_lang = urlParameter.language and urlParameter.language != (app.request.locale ?? '') ? {lang: urlParameter.language|replace({'_': '-'})} : {} -%}
 {%- set status = urlParameter.status.value -%}
 {%- set status_colors = {published: 'success', draft: 'warning'} -%}
 {%- set edit_label = 'actions.edit'|trans({}, 'austral') -%}
 {%- set protected = links.protected ?? false -%}
-<li class="austral-seo-optimization-row" data-url-parameter="{{ urlParameter.id }}" data-url-access="{{ protected ? 'protected' : 'public' }}">
+<li class="austral-seo-optimization-row" data-collection-entry-name="{{ row_name }}" data-url-parameter="{{ urlParameter.id }}" data-url-access="{{ protected ? 'protected' : 'public' }}">
   <twig:Austral:Status status="{{ status_colors[status] ?? 'neutral' }}" value="{{ ('choices.status.' ~ status)|trans({}, 'austral') }}"/>
   {%- if protected %}
     {%- set protected_label = 'choices.access.protected'|trans({}, 'austral') %}
     <twig:Austral:Picto name="austral-picto/lock" size="sm" role="img" aria-label="{{ protected_label }}" title="{{ protected_label }}"/>
   {%- endif %}
-  <twig:Austral:Title htmlTag="h3" size="sm" value="{{ (urlParameter.name ?: urlParameter.path)|e }}"/>
+  <twig:Austral:Title htmlTag="h3" size="sm" value="{{ row_name|e }}" {{ ...row_lang }}/>
   {%- if links.url ?? null %}
     <twig:Austral:Text size="xs" value="{{ links.url|e }}"/>
   {%- endif %}

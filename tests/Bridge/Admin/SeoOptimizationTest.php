@@ -59,6 +59,7 @@ final class SeoOptimizationTest extends AdminWebTestCase
     self::assertSame(['titles', 'urls', 'google'], $crawler->filter('[data-tabs] [data-tab-choice]')->each(static fn (Crawler $choice): string => (string) $choice->attr('data-tab-choice')));
     self::assertSame(['titles', 'urls', 'google'], $crawler->filter('[data-tabs] [data-tab]')->each(static fn (Crawler $tab): string => (string) $tab->attr('data-tab')));
     self::assertStringContainsString('open', (string) $crawler->filter('[data-tab="titles"]')->attr('class'));
+    self::assertCount(3, $crawler->filter('[data-tabs] > div.fields-rows-container > div[data-tab]'), 'The panels are not the items of a list.');
     self::assertStringContainsString('Titles & descriptions', $crawler->filter('[data-tabs]')->text());
     self::assertStringContainsString('Google results', $crawler->filter('[data-tabs]')->text());
     // One context: no choice of the context
